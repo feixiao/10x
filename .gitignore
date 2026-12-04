@@ -8,3 +8,4 @@ __pycache__/
 .ci_audit/
 .litellm/
 .aider*
+!templates/solo-starter/.aider.conf.yml
