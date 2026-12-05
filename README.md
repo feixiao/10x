@@ -13,7 +13,7 @@
 | **1. 跨工具规则与门禁脚手架**<br>*(Solo Starter)* | 以 `AGENTS.md` 为唯一规则源，一键为任意项目注入格式化、静态检查与防作弊 Git 门禁 | **AGENTS.md + Skills (`trace`/`spec-change`/`verify-diff`) + Pre-commit** | 📦 模板目录 [`templates/solo-starter/`](./templates/solo-starter/)<br>⚡ 全局初始化 Skill [`init-solo-starter`](./templates/skills/init-solo-starter/SKILL.md)<br>✅ [AI 编码工作流与质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md) |
 | **2. 个人并行工作车间**<br>*(Solo Edition)* | 单兵多任务 Git Worktree 物理隔离并行、TDD 单测自愈、8:2 本地/云端算力分流 | **Aider + LiteLLM + 本地 LMStudio + Git Worktree** | 📖 [Solo Edition 指南](./docs/SOLO_EDITION_GUIDE.md)<br>🛠️ 调度器 [`scripts/solo-worktree.sh`](./scripts/solo-worktree.sh)<br>⚙️ 配置 [`configs/.aider.conf.yml`](./configs/.aider.conf.yml) |
 | **3. 主控状态机与 MCP 矩阵**<br>*(Blueprint & Engine)* | 4 专职角色状态机调度 + 连续失败 3 次熔断保护 + 只读业务/运维安全 MCP | **Supervisor 状态机 + 熔断器 + Stdio MCP** | 📖 [目标蓝图文档](./ai_native.md)<br>📘 [Supervisor 落地指南](./docs/SUPERVISOR_GUIDE.md)<br>🕹️ 主控调度器 [`scripts/supervisor.py`](./scripts/supervisor.py)<br>🔌 MCP 矩阵 [`mcp_servers/`](./mcp_servers/) |
-| **4. 统一本地模型网关**<br>*(Model Gateway)* | 统一协议归一化、8:2 混合算力路由、容灾降级 | **LiteLLM Proxy (本地常驻)** | 📖 [LiteLLM 网关指南](./docs/LITELLM_GUIDE.md)<br>⚙️ 统一配置 [`configs/litellm.yaml`](./configs/litellm.yaml) |
+| **4. 统一本地模型网关 *(可选)***<br>*(Model Gateway)* | 仅在需要 Aider 8:2 混合分流或统一多个工具入口时使用；OMP/Claude Code/Cursor 可直连模型无需部署 | **LiteLLM Proxy (本地常驻)** | 📖 [LiteLLM 网关指南](./docs/LITELLM_GUIDE.md)<br>⚙️ 统一配置 [`configs/litellm.yaml`](./configs/litellm.yaml) |
 | **5. 实战与演进指南**<br>*(Guides)* | 从结对辅助到系统化工程流的演进路径与日常上手 SOP | **契约卡 + 隔离车间 + 反作弊审计** | 💡 [实战上手指南](./docs/PRACTICAL_WORKFLOW_GUIDE.md)<br>📑 [协同阶梯演进方案研究](./docs/AI_COLLABORATION_LEVELS.md) |
 
 ---
@@ -48,8 +48,8 @@ curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-
 
 ### 1. Solo Worktree 多任务并行
 ```bash
-# 1. 启动本地混合网关
-litellm --config configs/litellm.yaml --port 4000
+# (可选) 仅在使用 Aider 8:2 混合分流时需要启动本地网关
+# litellm --config configs/litellm.yaml --port 4000
 
 # 2. 拉起隔离车间并启动 Aider 自动跑测
 ./scripts/solo-worktree.sh start 101-auth "pytest tests/"
