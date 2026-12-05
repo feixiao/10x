@@ -20,10 +20,20 @@
 
 ## ⚡ 快速接入到其他项目
 
-### 方式 A：通过全局 Skill 一键初始化（推荐）
-将 [`templates/skills/init-solo-starter/`](./templates/skills/init-solo-starter/SKILL.md) 软链到 `~/.agents/skills/` 后，在任意新项目里执行 `/init-solo-starter`，Agent 会自动探测项目技术栈、拷贝 [`templates/solo-starter/`](./templates/solo-starter/)、激活 Hooks 并把 `AGENTS.md` 中的构建/单测命令替换为真实命令。
+### 方式 A：一行命令远程接入（免 clone，自动探测技术栈）
+在任意目标项目根目录执行：
+```bash
+curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
+```
+- 自动识别 Go / C++(CMake/GN) / Rust / Python 并裁剪 `AGENTS.md` 命令，已存在文件默认跳过不覆盖（加 `-s -- --force` 强制覆盖）。
+- 新机器一键安装全局 `/init-solo-starter` Skill：
+```bash
+curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill
+```
 
-### 方式 B：脚本一键注入
+### 方式 B：通过全局 Skill 初始化
+在已安装全局 Skill 的机器上，直接在任意新项目里输入 `/init-solo-starter`。
+### 方式 C：脚本一键注入
 ```bash
 # 仅安装 Solo 多任务 Worktree 并行调度器与配置（集中收敛至 .10x/）
 ./install.sh /path/to/my-other-project
