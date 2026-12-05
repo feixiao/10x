@@ -24,10 +24,45 @@ if [[ -n "$GO_PKGS" && -f go.mod ]]; then
   fi
 fi
 
-# 2. C/C++：增量构建并跑 ctest（按项目把 build-asan 换成实际构建目录）
+# 2. C/C++：增量构建并跑测试（支持 CMake ASan/TSan 与 GN+Ninja）
 CPP_FILES="$(printf '%s\n' "$CHANGED" | grep -E '\.(c|cc|cpp|cxx|h|hpp)$' || true)"
-if [[ -n "$CPP_FILES" && -d build-asan ]]; then
-  echo "==> cmake incremental build + ctest (build-asan)"
-  cmake --build build-asan -j
-  ctest --test-dir build-asan --output-on-failure
+if [[ -n "$CPP_FILES" ]]; then
+  for san_dir in build-asan build-tsan; do
+    if [[ -d "$san_dir" ]]; then
+      echo "==> cmake incremental build + ctest ($san_dir)"
+      cmake --build "$san_dir" -j
+      ctest --test-dir "$san_dir" --output-on-failure
+    fi
+  done
+  for gn_dir in out/asan out/tsan out/Default; do
+    if [[ -f "$gn_dir/build.ninja" ]] && command -v ninja >/dev/null; then
+      echo "==> ninja incremental build ($gn_dir)"
+      ninja -C "$gn_dir"
+    fi
+  done
+fi
+
+# 3. Rust：clippy + cargo test
+RS_FILES="$(printf '%s\n' "$CHANGED" | grep -E '\.rs$' || true)"
+if [[ -n "$RS_FILES" && -f Cargo.toml ]]; then
+  if cargo clippy --version >/dev/null 2>&1; then
+    echo "==> cargo clippy"
+    cargo clippy --all-targets -- -D warnings
+  fi
+  echo "==> cargo test"
+  cargo test
+fi
+
+# 4. Python：ruff + pytest
+PY_FILES="$(printf '%s\n' "$CHANGED" | grep -E '\.py$' || true)"
+if [[ -n "$PY_FILES" ]]; then
+  if command -v ruff >/dev/null; then
+    echo "==> ruff check on changed files"
+    # shellcheck disable=SC2086
+    ruff check $PY_FILES
+  fi
+  if command -v pytest >/dev/null && [[ -d tests || -f pyproject.toml ]]; then
+    echo "==> pytest"
+    pytest
+  fi
 fi

@@ -43,8 +43,30 @@ case "$FILE" in
         clang-format -i "$FILE"
       fi
     fi
-    if [[ -f build-asan/compile_commands.json ]] && command -v clang-tidy >/dev/null; then
-      clang-tidy -p build-asan --quiet "$FILE"
+    for cc_dir in build-asan build out out/Default; do
+      if [[ -f "$cc_dir/compile_commands.json" ]] && command -v clang-tidy >/dev/null; then
+        clang-tidy -p "$cc_dir" --quiet "$FILE"
+        break
+      fi
+    done
+    ;;
+  *.rs)
+    if command -v rustfmt >/dev/null; then
+      if [[ "$CHECK_ONLY" -eq 1 ]]; then
+        rustfmt --check "$FILE"
+      else
+        rustfmt "$FILE"
+      fi
+    fi
+    ;;
+  *.py)
+    if command -v ruff >/dev/null; then
+      if [[ "$CHECK_ONLY" -eq 1 ]]; then
+        ruff format --check "$FILE"
+      else
+        ruff format "$FILE"
+      fi
+      ruff check "$FILE"
     fi
     ;;
 esac
