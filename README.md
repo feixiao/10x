@@ -48,7 +48,6 @@ flowchart LR
 ## 📖 方法论与语言专项规范
 
 - **[AI 辅助编码工作流与代码质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md)**：AI 代码典型失效模式、输入硬约束、四层质量漏斗、10 分钟 Review 清单，以及 **Go + Modern C/C++（FFmpeg/WebRTC/GStreamer/NDK）+ CGO/SWIG** 专项规则与门禁配置。
-- **[协同阶梯演进方案研究](./docs/AI_COLLABORATION_LEVELS.md)**：从 Level 2 结对辅助到 Level 5 系统化工程流的演进框架。
 
 ---
 
@@ -58,9 +57,9 @@ flowchart LR
 
 | 组件 | 适用场景 | 入口与文档 |
 | :--- | :--- | :--- |
-| **多任务 Worktree 并行** | 同时推进多个隔离分支，并切分 `code.diff` / `tests.diff` 防测试作弊 | [`scripts/solo-worktree.sh`](./scripts/solo-worktree.sh) · [`scripts/audit-diffs.sh`](./scripts/audit-diffs.sh) · [Solo Edition 指南](./docs/SOLO_EDITION_GUIDE.md) · [实战上手指南](./docs/PRACTICAL_WORKFLOW_GUIDE.md) |
-| **Supervisor 状态机 + MCP 矩阵** | 需要无人值守多阶段编排、连续失败 3 次熔断、只读巡检/运维 MCP | [`scripts/supervisor.py`](./scripts/supervisor.py) · [`mcp_servers/`](./mcp_servers/) · [Supervisor 指南](./docs/SUPERVISOR_GUIDE.md) · [终态蓝图](./ai_native.md) |
-| **本地统一模型网关（LiteLLM）** | 仅在使用 Aider 8:2 混合分流或统一多工具模型入口时部署（OMP / Claude Code / Cursor 直连模型无需此项） | [`configs/litellm.yaml`](./configs/litellm.yaml) · [LiteLLM 网关指南](./docs/LITELLM_GUIDE.md) |
+| **多任务 Worktree 并行** | 同时推进多个隔离分支，并切分 `code.diff` / `tests.diff` 防测试作弊 | [`scripts/solo-worktree.sh`](./scripts/solo-worktree.sh) · [`scripts/audit-diffs.sh`](./scripts/audit-diffs.sh) · [Worktree 并行指南](./docs/WORKTREE_WORKFLOW.md) |
+| **Supervisor 状态机 + MCP 矩阵** | 需要无人值守多阶段编排、连续失败 3 次熔断、只读巡检/运维 MCP | [`scripts/supervisor.py`](./scripts/supervisor.py) · [`mcp_servers/`](./mcp_servers/) · [Supervisor 指南（归档）](./docs/archive/SUPERVISOR_GUIDE.md) · [终态蓝图](./ai_native.md) |
+| **本地统一模型网关（LiteLLM）** | 仅在使用 Aider 8:2 混合分流或统一多工具模型入口时部署（OMP / Claude Code / Cursor 直连模型无需此项） | [`configs/litellm.yaml`](./configs/litellm.yaml) · [LiteLLM 网关指南（归档）](./docs/archive/LITELLM_GUIDE.md) |
 
 *(注：若需将上述旧 `.10x/` 进阶套件注入外部项目，可使用 `./install.sh /path/to/project [--mode=full]`；运行本仓库自动化测试：`python3 tests/test_ai_native_suite.py`。)*
 
@@ -81,12 +80,9 @@ flowchart LR
 │   ├── audit-diffs.sh                  # 进阶：业务/测试双切片防作弊脚本
 │   └── supervisor.py                   # 进阶：多角色状态机调度器 + 熔断保护
 ├── docs/
-│   ├── AI_CODING_WORKFLOW_AND_QA.md    # AI 编码工作流与代码质量验收指南 (含 Go/C++/CGO)
-│   ├── AI_COLLABORATION_LEVELS.md      # 协同阶梯演进方案研究
-│   ├── PRACTICAL_WORKFLOW_GUIDE.md     # 进阶：隔离车间与状态机实战指南
-│   ├── SOLO_EDITION_GUIDE.md           # 进阶：Aider + Worktree 落地指南
-│   ├── SUPERVISOR_GUIDE.md             # 进阶：Supervisor 状态机落地指南
-│   └── LITELLM_GUIDE.md                # 进阶：LiteLLM 模型网关指南
+│   ├── AI_CODING_WORKFLOW_AND_QA.md    # 核心：AI 编码工作流与代码质量验收指南 (含 Go/C++/CGO)
+│   ├── WORKTREE_WORKFLOW.md            # 进阶：个人多任务 Worktree 并行与反作弊审查指南
+│   └── archive/                        # 归档：Supervisor 状态机与 LiteLLM 网关指南
 ├── mcp_servers/                        # 进阶：轻量 Stdio MCP (biz_inspector / infra_devops)
 ├── configs/                            # 进阶：litellm.yaml / mcp.json / docker-compose.yml
 ├── tasks/template.md                   # 进阶：任务契约卡模板

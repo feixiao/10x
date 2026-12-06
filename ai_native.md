@@ -6,7 +6,7 @@
 > - 调度中枢与状态机熔断器：[`scripts/supervisor.py`](./scripts/supervisor.py)
 > - 业务与运维 MCP 矩阵：[`mcp_servers/biz_inspector.py`](./mcp_servers/biz_inspector.py) 与 [`mcp_servers/infra_devops.py`](./mcp_servers/infra_devops.py)
 > - 任务契约规范模板：[`tasks/template.md`](./tasks/template.md)
-> - 个人版落地推进（阶段一实操）：[`docs/SOLO_EDITION_GUIDE.md`](./docs/SOLO_EDITION_GUIDE.md) 与 [`scripts/solo-worktree.sh`](./scripts/solo-worktree.sh)
+> - 个人版落地推进（阶段一实操）：[`docs/WORKTREE_WORKFLOW.md`](./docs/WORKTREE_WORKFLOW.md) 与 [`scripts/solo-worktree.sh`](./scripts/solo-worktree.sh)
 
 ---
 

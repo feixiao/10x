@@ -127,7 +127,7 @@ LiteLLM 会将每次调用的以下关键字段写入 `LiteLLM_SpendLogs` 表：
 - `response_time_ms` 与时间戳
 
 ### 6. 常驻后台守护服务管理器 (`scripts/litellm-service.sh`)
-为避免每次开发都需要手动在前台维持 `litellm` 终端进程，本工程内置了常驻后台守护服务管理器 [`scripts/litellm-service.sh`](../scripts/litellm-service.sh)：
+为避免每次开发都需要手动在前台维持 `litellm` 终端进程，本工程内置了常驻后台守护服务管理器 [`scripts/litellm-service.sh`](../../scripts/litellm-service.sh)：
 - 支持后台 Daemon 化（PID 与日志收敛至 `.litellm/` 目录）；
 - 支持系统自启安装（macOS `LaunchAgent` / Linux `systemd`）；
 - 内置端点探活与健康检查。
@@ -167,7 +167,7 @@ LiteLLM 充当了**工具协议垫片**，接收标准的 OpenAI `tools` 参数�
 ## 四、 10x 预置模式实战
 
 本工程采用**单一核心配置文件与双运行时形态**：
-* **核心配置文件**：[`configs/litellm.yaml`](../configs/litellm.yaml)（已实测校验本机 Magpie 与 LMStudio 算力端点）。
+* **核心配置文件**：[`configs/litellm.yaml`](../../configs/litellm.yaml)（已实测校验本机 Magpie 与 LMStudio 算力端点）。
 * **核心目标**：实现 **8:2 算力智能分流**（20% 架构拆解走免 Key Magpie 旗舰模型，80% 样板代码生成与跑测自愈走 LMStudio 本地 0 边际成本算力），并内建完整的超时保护与 Fallbacks 容灾链路。
 
 ### 运行形态 A：本地守护直通运行 (Solo Daemon)
@@ -285,7 +285,7 @@ litellm_settings:
 ### 5.1 10x 官方核心引擎接入（必配主线）
 
 #### 1. Aider 接入 (Solo 个人版唯一官方驱动：双模型架构师 + TDD 自愈)
-在项目根目录创建或直接使用已预置的 [`configs/.aider.conf.yml`](../configs/.aider.conf.yml)：
+在项目根目录创建或直接使用已预置的 [`configs/.aider.conf.yml`](../../configs/.aider.conf.yml)：
 ```yaml
 openai-api-base: http://localhost:4000/v1
 openai-api-key: sk-1d307c0eb1dc6106851fe89bd3aff3534757d4aa0d9fcc954b89461fe8e507a5   # 填入网关 Master Key 或分发的虚拟 Key
@@ -308,7 +308,7 @@ aider --model openai/coder-model --architect --editor-model openai/coder-model
 
 #### 2. OpenHands 容器沙盒 Agent 接入 (Enterprise 企业版主力驱动)
 在企业或自动化评测场景中，OpenHands 在 Docker 沙盒容器中执行自主编码任务。
-使用本仓库提供的 [`deploy_openhands.sh`](../deploy_openhands.sh) 部署时，脚本已内置 `--add-host host.docker.internal:host-gateway`：
+使用本仓库提供的 [`deploy_openhands.sh`](../../deploy_openhands.sh) 部署时，脚本已内置 `--add-host host.docker.internal:host-gateway`：
 
 ```bash
 # 指定通过宿主机网关接入
@@ -321,7 +321,7 @@ export LLM_MODEL="openai/architect-model"
 **加固防御机制**：为 OpenHands 容器单独生成虚拟 Key 并配置 `max_budget: 30`（美元）。一旦自主 Agent 发生执行死循环，消费达到上限时网关自动熔断阻断。
 
 #### 3. Supervisor 主控状态机调度器接入 (全生命周期编排中枢)
-在工程终态架构 [`scripts/supervisor.py`](../scripts/supervisor.py) 中，由状态机协调四大专职 Agent 并通过 LiteLLM 实施分级调度：
+在工程终态架构 [`scripts/supervisor.py`](../../scripts/supervisor.py) 中，由状态机协调四大专职 Agent 并通过 LiteLLM 实施分级调度：
 
 | 专职 Agent 角色 | 任务阶段 | 网关逻辑模型 | 选型考量 |
 | :--- | :--- | :--- | :--- |
@@ -439,14 +439,14 @@ print()
 
 在 10x 中主要包含三类 Skill：
 1. **规范与提示词类 Skill (Prompt Skills)**：如 TDD 红绿循环技能、静态代码合规技能；
-2. **契约与流程类 Skill (Contract Skills)**：如 [`tasks/template.md`](../tasks/template.md) 任务契约卡、[`scripts/audit-diffs.sh`](../scripts/audit-diffs.sh) 双阶段反作弊审查；
-3. **可执行工具类 Skill (Tool & MCP Skills)**：结合 Model Context Protocol 的只读业务巡检 [`mcp_servers/biz_inspector.py`](../mcp_servers/biz_inspector.py) 与运维控制 [`mcp_servers/infra_devops.py`](../mcp_servers/infra_devops.py)。
+2. **契约与流程类 Skill (Contract Skills)**：如 [`tasks/template.md`](../../tasks/template.md) 任务契约卡、[`scripts/audit-diffs.sh`](../../scripts/audit-diffs.sh) 双阶段反作弊审查；
+3. **可执行工具类 Skill (Tool & MCP Skills)**：结合 Model Context Protocol 的只读业务巡检 [`mcp_servers/biz_inspector.py`](../../mcp_servers/biz_inspector.py) 与运维控制 [`mcp_servers/infra_devops.py`](../../mcp_servers/infra_devops.py)。
 
 ---
 
 ### 2. OpenHands 容器沙盒中的 Skill 挂载与规范
 
-在 [`deploy_openhands.sh`](../deploy_openhands.sh) 部署机制中，系统自动将宿主机 `${VOLUME_BASE}/skills` 目录以只读方式挂载至容器内部 `/home/openhands/.agents/skills:ro`。
+在 [`deploy_openhands.sh`](../../deploy_openhands.sh) 部署机制中，系统自动将宿主机 `${VOLUME_BASE}/skills` 目录以只读方式挂载至容器内部 `/home/openhands/.agents/skills:ro`。
 
 #### (1) 目录结构
 ```

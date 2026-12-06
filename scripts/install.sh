@@ -109,8 +109,8 @@ chmod +x "${TENX_TARGET}/bin/task_builder.py"
 cp "${SOURCE_ROOT}/tasks/template.md" "${TENX_TARGET}/tasks/"
 
 log_info "--> 部署端到端实操与控制指南文档..."
-cp "${SOURCE_ROOT}/docs/PRACTICAL_WORKFLOW_GUIDE.md" "${TENX_TARGET}/docs/"
-cp "${SOURCE_ROOT}/docs/SOLO_EDITION_GUIDE.md" "${TENX_TARGET}/docs/"
+cp "${SOURCE_ROOT}/docs/WORKTREE_WORKFLOW.md" "${TENX_TARGET}/docs/"
+cp "${SOURCE_ROOT}/docs/AI_CODING_WORKFLOW_AND_QA.md" "${TENX_TARGET}/docs/"
 
 # 4. 根据模式分流安装
 if [ "${MODE}" = "full" ] || [ "${MODE}" = "solo" ]; then
@@ -135,9 +135,8 @@ if [ "${MODE}" = "full" ]; then
     sed "s|\"mcp_servers/|\"${DEST_NAME}/mcp_servers/|g" "${SOURCE_ROOT}/configs/mcp.json" > "${TENX_TARGET}/configs/mcp.json"
 
     log_info "--> 部署状态机与企业级网关指南..."
-    cp "${SOURCE_ROOT}/docs/SUPERVISOR_GUIDE.md" "${TENX_TARGET}/docs/"
-    cp "${SOURCE_ROOT}/docs/LITELLM_GUIDE.md" "${TENX_TARGET}/docs/"
-    [ -f "${SOURCE_ROOT}/docs/ENTERPRISE_EDITION_GUIDE.md" ] && cp "${SOURCE_ROOT}/docs/ENTERPRISE_EDITION_GUIDE.md" "${TENX_TARGET}/docs/"
+    [ -f "${SOURCE_ROOT}/docs/archive/SUPERVISOR_GUIDE.md" ] && cp "${SOURCE_ROOT}/docs/archive/SUPERVISOR_GUIDE.md" "${TENX_TARGET}/docs/"
+    [ -f "${SOURCE_ROOT}/docs/archive/LITELLM_GUIDE.md" ] && cp "${SOURCE_ROOT}/docs/archive/LITELLM_GUIDE.md" "${TENX_TARGET}/docs/"
 
     log_info "--> 部署自动化验证测试套件 (tests/)..."
     mkdir -p "${TENX_TARGET}/tests"
@@ -207,5 +206,5 @@ if [ "${MODE}" = "full" ]; then
     echo ""
 fi
 echo "📖 必读：完整实战与内容控制指南:"
-echo "   ${TENX_TARGET}/docs/PRACTICAL_WORKFLOW_GUIDE.md"
+echo "   ${TENX_TARGET}/docs/WORKTREE_WORKFLOW.md"
 echo "================================================================================"

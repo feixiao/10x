@@ -1,6 +1,6 @@
 # AI-Native 方案一：主控状态机调度器与 MCP 矩阵落地指南 (Supervisor Edition)
 
-> **定位**：面向全功能软件研发闭环的核心落地实现。作为终态目标蓝图（[`ai_native.md`](../ai_native.md)）的引擎底座，实现 **1 名人类架构师 + 4 专职 Agent (Planner / Coder / QA / DevOps) 协同流转 + 安全 MCP 矩阵 + 单测熔断自愈 + Git Worktree 物理隔离**。
+> **定位**：面向全功能软件研发闭环的核心落地实现。作为终态目标蓝图（[`ai_native.md`](../../ai_native.md)）的引擎底座，实现 **1 名人类架构师 + 4 专职 Agent (Planner / Coder / QA / DevOps) 协同流转 + 安全 MCP 矩阵 + 单测熔断自愈 + Git Worktree 物理隔离**。
 
 ---
 

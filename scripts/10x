@@ -37,7 +37,7 @@ usage() {
   $0 close 101-demo
 
 查看完整文档:
-  less $(dirname "${SCRIPT_DIR}")/.10x/docs/PRACTICAL_WORKFLOW_GUIDE.md 2>/dev/null || true
+  less $(dirname "${SCRIPT_DIR}")/.10x/docs/WORKTREE_WORKFLOW.md 2>/dev/null || true
 EOF
     exit 1
 }
