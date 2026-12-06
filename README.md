@@ -29,10 +29,11 @@
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
 ```
 - **强制覆盖已有模板文件**：末尾加 `-s -- --force`
-- **新机器一键安装全局 `/init-solo-starter` Skill**（之后在任意项目内输入 `/init-solo-starter` 即可由 Agent 按项目定制）：
+- **新机器一键初始化个人全局 Skills**（安装 `/init-solo-starter` + 精选 4 个社区优质 Skill 到 `~/.agents/skills`，并自动设为按需 `/skill` 调用，不劫持日常小改动、不污染业务项目）：
   ```bash
   curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill
   ```
+  - 前端开发可追加 `--with-frontend` 一并安装 `/ui-ux-pro-max`；离线/仅装底座加 `--no-community`。
 
 注入后目标项目获得：
 - **唯一规则源**：`AGENTS.md`（附带 `CLAUDE.md`、`.cursor/rules/00-agents.mdc`、`.aider.conf.yml` 薄适配层）
@@ -59,9 +60,23 @@ flowchart LR
 
 ---
 
+## 🤝 个人全局精选 Skills（按需调用，不污染项目）
+
+项目内只保留 3 个超轻量、绑定本地门禁的底座 Skill（`/trace`、`/spec-change`、`/verify-diff`）；以下社区优质 Skill 通过 `--install-skill` 统一安装到个人全局 `~/.agents/skills`，并自动注入 `disable-model-invocation: true`（**只在你手动输入 `/<skill>` 时触发，绝不劫持日常小改动**）：
+
+| 场景 | 精选 Skill（上游来源） | 与项目底座的分工 | 安装方式 |
+| :--- | :--- | :--- | :--- |
+| **疑难 Bug 定位** | `/systematic-debugging`（`obra/superpowers`） | 复杂问题走系统化排查；快速查调用链用 `/trace` | `--install-skill` 默认安装 |
+| **严格 TDD 开发** | `/test-driven-development`（`obra/superpowers`） | 核心逻辑红绿重构；提交前由 `verify-changed.sh` + `/verify-diff` 兜底 | `--install-skill` 默认安装 |
+| **从 0 设计大需求** | `/brainstorming`（`obra/superpowers`） | 大功能先探索方案；日常中等改动用轻量 `/spec-change` | `--install-skill` 默认安装 |
+| **多步长任务规划** | `/planning-with-files`（`OthmanAdi/planning-with-files`） | 长链路任务落盘防失忆 | `--install-skill` 默认安装 |
+| **前端页面与设计** | `/ui-ux-pro-max`（`nextlevelbuilder/ui-ux-pro-max-skill`） | UI 设计体系与交互规范；类型/Lint/单测走前端门禁 | 追加 `--with-frontend` |
+
+---
+
 ## 📖 方法论与语言专项规范
 
-- **[AI 辅助编码工作流与代码质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md)**：AI 代码典型失效模式、输入硬约束、四层质量漏斗、10 分钟 Review 清单，以及 **Go + Modern C/C++（FFmpeg/WebRTC/GStreamer/NDK）+ CGO/SWIG + Python + 前端（TS/React/Vue）** 专项规则与门禁配置。
+- **[AI 辅助编码工作流与代码质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md)**：AI 代码典型失效模式、输入硬约束、四层质量漏斗，以及 **Go + Modern C/C++（FFmpeg/WebRTC/GStreamer/NDK）+ CGO/SWIG + Python + 前端（TS/React/Vue）** 专项规则与门禁配置。
 
 ---
 

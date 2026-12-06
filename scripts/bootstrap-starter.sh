@@ -1,19 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 一键将 10x/templates/solo-starter 接入任意项目（支持 curl | bash 远程执行）
+# 一键将 10x/templates/solo-starter 接入任意项目，或初始化个人全局优质 Skills（支持 curl | bash）
 # 用法:
-#   curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
-#   bash bootstrap-starter.sh [--force] [--install-skill]
+#   项目级接入（默认，不污染业务项目）:
+#     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
+#   个人全局初始化（新机器一次，装 /init-solo-starter + 精选社区优质 Skills，默认设为按需调用）:
+#     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill [--with-frontend] [--no-community] [--force]
 
 FORCE=0
 INSTALL_SKILL=0
+WITH_FRONTEND=0
+NO_COMMUNITY=0
 for arg in "$@"; do
   case "$arg" in
     --force) FORCE=1 ;;
-    --install-skill) INSTALL_SKILL=1 ;;
+    --install-skill|--setup-global) INSTALL_SKILL=1 ;;
+    --with-frontend) WITH_FRONTEND=1 ;;
+    --no-community) NO_COMMUNITY=1 ;;
     -h|--help)
-      echo "Usage: bootstrap-starter.sh [--force] [--install-skill]"
+      cat <<'EOF'
+Usage: bootstrap-starter.sh [OPTIONS]
+  (default)          Install solo-starter rules, 3 lightweight skills, and local gates into current repo
+  --force            Overwrite existing files/skills
+  --install-skill    Install global skills into ~/.agents/skills (alias: --setup-global)
+  --with-frontend    With --install-skill: also install ui-ux-pro-max globally
+  --no-community     With --install-skill: only install local /init-solo-starter (skip GitHub downloads)
+EOF
       exit 0
       ;;
   esac
@@ -21,8 +34,12 @@ done
 
 REPO_TARBALL="https://github.com/feixiao/10x/archive/refs/heads/main.tar.gz"
 TMP_DIR=""
-cleanup() { [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]] && rm -rf "$TMP_DIR"; }
+cleanup() { if [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]]; then rm -rf "$TMP_DIR"; fi; }
 trap cleanup EXIT
+
+ensure_tmp() {
+  [[ -n "$TMP_DIR" ]] || TMP_DIR="$(mktemp -d)"
+}
 
 resolve_source() {
   local script_dir=""
@@ -37,10 +54,82 @@ resolve_source() {
     echo "/Users/fx/wk/github/10x"
     return
   fi
-  TMP_DIR="$(mktemp -d)"
+  ensure_tmp
   echo "==> Downloading 10x templates..." >&2
   curl -fsSL "$REPO_TARBALL" | tar -xz -C "$TMP_DIR"
   echo "$TMP_DIR/10x-main"
+}
+
+mark_on_demand() {
+  local skill_md="$1"
+  [[ -f "$skill_md" ]] || return 0
+  python3 - "$skill_md" <<'PY'
+import re, sys
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as f:
+    text = f.read()
+m = re.match(r"^---\r?\n(.*?)\r?\n---(\r?\n|$)", text, flags=re.S)
+if not m:
+    sys.exit(0)
+fm = m.group(1)
+if re.search(r"^disable-model-invocation\s*:", fm, flags=re.M):
+    sys.exit(0)
+updated = f"---\n{fm}\ndisable-model-invocation: true\n---{m.group(2)}{text[m.end():]}"
+with open(path, "w", encoding="utf-8") as f:
+    f.write(updated)
+PY
+}
+
+install_github_skills() {
+  local repo="$1"
+  local branch="$2"
+  local skill_base="$3"
+  shift 3
+  # 其余参数格式: "<src_subpath>:<skill_name>:<on_demand(1|0)>"
+
+  local needed=()
+  local spec dst_name dst_dir
+  for spec in "$@"; do
+    dst_name="$(printf '%s' "$spec" | cut -d: -f2)"
+    dst_dir="$skill_base/$dst_name"
+    if [[ -d "$dst_dir" && "$FORCE" -ne 1 ]]; then
+      echo "[skip] $dst_name (already exists in $skill_base)"
+    else
+      needed+=("$spec")
+    fi
+  done
+  [[ "${#needed[@]}" -gt 0 ]] || return 0
+
+  ensure_tmp
+  local repo_key="${repo//\//_}_${branch}"
+  local extract_dir="$TMP_DIR/ext_$repo_key"
+  mkdir -p "$extract_dir"
+  echo "==> Fetching curated skills from github.com/$repo ($branch)..."
+  if ! curl -fsSL "https://github.com/$repo/archive/refs/heads/$branch.tar.gz" | tar -xz -C "$extract_dir" --strip-components=1; then
+    echo "[warn] Failed to fetch $repo ($branch); skipping its skills." >&2
+    return 0
+  fi
+
+  local src_rel on_demand src_dir
+  for spec in "${needed[@]}"; do
+    src_rel="$(printf '%s' "$spec" | cut -d: -f1)"
+    dst_name="$(printf '%s' "$spec" | cut -d: -f2)"
+    on_demand="$(printf '%s' "$spec" | cut -d: -f3)"
+    src_dir="$extract_dir/$src_rel"
+    dst_dir="$skill_base/$dst_name"
+    if [[ ! -d "$src_dir" ]]; then
+      echo "[warn] Skill path not found in $repo: $src_rel" >&2
+      continue
+    fi
+    rm -rf "$dst_dir"
+    cp -R "$src_dir" "$dst_dir"
+    if [[ "$on_demand" == "1" ]]; then
+      mark_on_demand "$dst_dir/SKILL.md"
+      echo "[add]  $dst_name -> $dst_dir (on-demand: /$dst_name)"
+    else
+      echo "[add]  $dst_name -> $dst_dir"
+    fi
+  done
 }
 
 SRC_ROOT="$(resolve_source)"
@@ -51,11 +140,32 @@ if [[ "$INSTALL_SKILL" -eq 1 ]]; then
   mkdir -p "$SKILL_BASE"
   rm -rf "$SKILL_BASE/init-solo-starter"
   cp -R "$SRC_ROOT/templates/skills/init-solo-starter" "$SKILL_BASE/init-solo-starter"
-  echo "Installed global skill: $SKILL_BASE/init-solo-starter"
-  echo "Use /init-solo-starter in any project."
+  echo "[add]  init-solo-starter -> $SKILL_BASE/init-solo-starter (on-demand: /init-solo-starter)"
+
+  if [[ "$NO_COMMUNITY" -ne 1 ]]; then
+    install_github_skills "obra/superpowers" "main" "$SKILL_BASE" \
+      "skills/systematic-debugging:systematic-debugging:1" \
+      "skills/test-driven-development:test-driven-development:1" \
+      "skills/brainstorming:brainstorming:1"
+    install_github_skills "OthmanAdi/planning-with-files" "master" "$SKILL_BASE" \
+      "skills/planning-with-files:planning-with-files:1"
+    if [[ "$WITH_FRONTEND" -eq 1 ]]; then
+      install_github_skills "nextlevelbuilder/ui-ux-pro-max-skill" "main" "$SKILL_BASE" \
+        ".claude/skills/ui-ux-pro-max:ui-ux-pro-max:1"
+    fi
+  fi
+
+  if [[ ! -e "$HOME/.claude/skills" && ! -L "$HOME/.claude/skills" ]]; then
+    mkdir -p "$HOME/.claude"
+    ln -s "$SKILL_BASE" "$HOME/.claude/skills"
+    echo "[link] $HOME/.claude/skills -> $SKILL_BASE"
+  fi
+
+  echo ""
+  echo "Global skills ready in $SKILL_BASE (all curated skills set to on-demand /skill invocation)."
+  echo "Use /init-solo-starter in any project, or invoke /systematic-debugging, /test-driven-development, /brainstorming, /planning-with-files as needed."
   exit 0
 fi
-
 TARGET_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 TPL_DIR="$SRC_ROOT/templates/solo-starter"
 

@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- |
 | **企业级安全合规**<br>*(Enterprise Edition)* | 统一安全审计、容器沙盒权限收敛与 CI 反作弊双阶段质量门禁 | **LiteLLM Proxy (PG 审计) + OpenHands 容器沙盒 + CI 门禁** | 🐳 沙盒部署 [`deploy_openhands.sh`](./deploy_openhands.sh)<br>🛡️ 门禁脚本 [`scripts/audit-diffs.sh`](./scripts/audit-diffs.sh)<br>⚙️ 部署配置 [`configs/docker-compose.yml`](./configs/docker-compose.yml) |
 | **团队统一模型网关**<br>*(Model Gateway)* | 多租户虚拟 Key、月度预算熔断、PII 脱敏与全量数据库审计 | **LiteLLM Proxy (容器 Compose + PostgreSQL)** | 📖 [LiteLLM 网关指南（归档）](./docs/archive/LITELLM_GUIDE.md)<br>⚙️ 统一配置 [`configs/litellm.yaml`](./configs/litellm.yaml)<br>🐳 容器栈 [`configs/docker-compose.yml`](./configs/docker-compose.yml) |
-| **团队工程规范**<br>*(Team Governance)* | 团队 PR 硬门禁、10 分钟 Review 清单与差异化 CI 门禁 | **PR Diff 门禁 + 架构边界检查 + CI AI 预审** | ✅ [AI 编码工作流与 QA 指南（第五节）](./docs/AI_CODING_WORKFLOW_AND_QA.md) |
+| **语言专项 CI 门禁**<br>*(Language Gates)* | Go/C++/CGO 与 Python/前端 差异化静态/动态 CI 门禁配置 | **Sanitizer / Race / Typecheck / Lint 门禁** | ✅ [AI 编码工作流与 QA 指南](./docs/AI_CODING_WORKFLOW_AND_QA.md) |
 
 ---
 
