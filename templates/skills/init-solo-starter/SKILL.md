@@ -15,7 +15,7 @@ Initialize the current repository with the `10x/templates/solo-starter` engineer
 3. **Enable hooks & symlinks**:
    - Run `./scripts/init-hooks.sh` in the target repository root.
 4. **Tailor to repo**:
-   - Update `AGENTS.md` `## Commands` with the repo's real test, lint, and build commands (remove irrelevant language entries).
+   - Update `AGENTS.md` `## Commands` and `## Architecture & Invariants` to match the repo's actual stack (Go / C++ / Rust / Python / Frontend TS/JS/React/Vue) and remove irrelevant language entries.
    - If the C++ build directory is not `build-asan`, update `build-asan` in `AGENTS.md`, `scripts/post-edit-check.sh`, and `scripts/verify-changed.sh`.
    - Optionally add 1–2 existing representative files in `AGENTS.md` as reference implementations.
 5. **Verify**:

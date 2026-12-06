@@ -9,10 +9,10 @@ Produce a concise change contract before modifying any file. Stop and wait for c
 ## Steps
 1. Identify all files to modify and all callers/tests affected by signature, protocol, or behavior changes.
 2. State explicit invariants that must hold after the change:
-   - Concurrency/locking order and goroutine/thread lifecycle.
-   - Memory/buffer ownership and error-path cleanup (C/C++/CGO).
-   - Wire/ABI/config backward compatibility (or explicit breaking cutover).
-3. Define the exact red-to-green verification commands (single test + `-race` or ASan/GTest filter + edge cases).
+   - Concurrency/async order and goroutine/thread/task/effect lifecycle.
+   - Resource ownership and error-path cleanup (C/C++/CGO handles, Python sessions/files, Frontend listeners/AbortController).
+   - Wire/API/ABI/schema/type backward compatibility (or explicit breaking cutover).
+3. Define the exact red-to-green verification commands (narrowest unit/race/ASan/typecheck/UI check + edge cases).
 
 ## Output Format
 - **Goal**: 1 sentence.

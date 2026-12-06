@@ -292,3 +292,28 @@ Output rules:
 - 审 `.c/.cc/.cpp/.h/.hpp`：强制核查 `AVFrame`/`AVPacket` 释放路径、early-return 泄漏、PTS/seq 回绕、实时线程锁与堆分配、`linesize` 越界。
 - 审 `.go`：强制核查 `go func()` 退出路径、`ctx` 断链、持锁 IO、channel 死锁与重复关闭、`resp.Body` 泄漏。
 - 审 CGO / SWIG：强制核查跨边界指针生命周期、C 侧内存释放、热路径跨界频率。
+
+---
+
+## 七、技术栈落地示例：Python + 前端（TypeScript / React / Vue）
+
+### 1. Python 核心 Rules
+- **类型与数据契约**：公开函数与模块边界写完整类型注解（`PEP 484`），外部输入（HTTP / RPC / 文件 / 环境变量）在入口处用 `pydantic` / `dataclass` 校验；禁止无注释的 `# type: ignore`。
+- **异常处理纪律**：严禁裸 `except:` 或吞掉异常返回 `None`/`[]`/`{}` 掩盖 bug；捕获具体异常并保留根因链（`raise ... from err`）。
+- **资源与并发安全**：文件、连接、Session 必须走 `with` / `async with`；禁止可变默认参数（`def f(x=[])`）；`asyncio` 代码禁止静默吞掉 `asyncio.CancelledError`，后台 `create_task` 必须持有强引用并定义取消/回收路径。
+- **反自证测试**：仅 mock 外部 IO 边界（网络/时钟/第三方服务），禁止把被测核心逻辑本身 mock 掉或只断言 `assert_called_once()` 而忽略返回值与状态变化。
+
+### 2. 前端（TypeScript / React / Vue）核心 Rules
+- **类型安全零逃逸**：开启 `strict: true`（含 `noUncheckedIndexedAccess` 推荐）；禁止无内联理由的 `as any`、`@ts-ignore`、`@ts-expect-error` 与盲目非空断言 `!`；后端 API 响应在边界层解析校验，不直接裸强转。
+- **状态单一数据源与副作用纪律**：可由 props/state 计算出的值直接派生，禁止用 `useEffect` / `watch` 手动同步派生状态；所有订阅、定时器、事件监听必须在清理函数中释放。
+- **异步竞态防护**：搜索框、切页、并发请求必须使用 `AbortController` 或请求序号防旧响应覆盖新状态；显式处理 `loading` / `empty` / `error` 三态，禁止静默吞掉接口错误。
+- **UI 改动真实面验证**：涉及布局、交互、样式或表单逻辑的改动，不能只看单测通过，需在真实浏览器或 Playwright / DevTools 中验证渲染、控制台无报错与关键交互路径。
+
+### 3. Python 与前端差异化本地及 CI 门禁
+
+| 门禁维度 | Python 栈 | 前端栈（TS / React / Vue） |
+| :--- | :--- | :--- |
+| **编辑后快检** | `ruff format` + `ruff check`（毫秒级） | `biome check --write` 或 `prettier` + `eslint`（优先项目本地 `node_modules/.bin`） |
+| **类型检查** | `pyright` / `mypy`（提交前对变更文件执行，CI 全量） | `tsc --noEmit`（Vue 项目使用 `vue-tsc --noEmit`） |
+| **增量单测** | `pytest -q <受影响测试文件>`（CI 全量 + 覆盖率） | `vitest run --related` / `jest --findRelatedTests` |
+| **专项审查核查项** | 裸 `except`、可变默认参数、未关闭资源、`asyncio` 任务泄漏、`# type: ignore`、过度 mock | `as any`/`@ts-ignore`、Effect 漏清理、请求竞态、派生状态冗余、未处理错误态、未验证实际渲染 |

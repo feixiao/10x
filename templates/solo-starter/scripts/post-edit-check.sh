@@ -18,9 +18,18 @@ if [[ -z "$FILE" ]] && ! [[ -t 0 ]]; then
 fi
 [[ -n "$FILE" && -f "$FILE" ]] || exit 0
 
+find_node_bin() {
+  local bin="$1"
+  if [[ -x "./node_modules/.bin/$bin" ]]; then
+    printf '%s\n' "./node_modules/.bin/$bin"
+  elif command -v "$bin" >/dev/null 2>&1; then
+    command -v "$bin"
+  fi
+}
+
 case "$FILE" in
   *.go)
-    if command -v gofmt >/dev/null; then
+    if command -v gofmt >/dev/null 2>&1; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
         unformatted="$(gofmt -l "$FILE")"
         if [[ -n "$unformatted" ]]; then
@@ -36,7 +45,7 @@ case "$FILE" in
     go vet "$pkg_dir"
     ;;
   *.c|*.cc|*.cpp|*.cxx|*.h|*.hpp)
-    if command -v clang-format >/dev/null; then
+    if command -v clang-format >/dev/null 2>&1; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
         clang-format --dry-run --Werror "$FILE"
       else
@@ -44,14 +53,14 @@ case "$FILE" in
       fi
     fi
     for cc_dir in build-asan build out out/Default; do
-      if [[ -f "$cc_dir/compile_commands.json" ]] && command -v clang-tidy >/dev/null; then
+      if [[ -f "$cc_dir/compile_commands.json" ]] && command -v clang-tidy >/dev/null 2>&1; then
         clang-tidy -p "$cc_dir" --quiet "$FILE"
         break
       fi
     done
     ;;
   *.rs)
-    if command -v rustfmt >/dev/null; then
+    if command -v rustfmt >/dev/null 2>&1; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
         rustfmt --check "$FILE"
       else
@@ -60,13 +69,40 @@ case "$FILE" in
     fi
     ;;
   *.py)
-    if command -v ruff >/dev/null; then
+    if command -v ruff >/dev/null 2>&1; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
         ruff format --check "$FILE"
       else
         ruff format "$FILE"
       fi
       ruff check "$FILE"
+    fi
+    ;;
+  *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.vue|*.svelte|*.css|*.scss)
+    BIOME="$(find_node_bin biome || true)"
+    PRETTIER="$(find_node_bin prettier || true)"
+    ESLINT="$(find_node_bin eslint || true)"
+    if [[ -n "$BIOME" ]] && [[ -f biome.json || -f biome.jsonc || ( -z "$ESLINT" && -z "$PRETTIER" ) ]]; then
+      if [[ "$CHECK_ONLY" -eq 1 ]]; then
+        "$BIOME" check "$FILE"
+      else
+        "$BIOME" check --write "$FILE"
+      fi
+    else
+      if [[ -n "$PRETTIER" ]]; then
+        if [[ "$CHECK_ONLY" -eq 1 ]]; then
+          "$PRETTIER" --check "$FILE"
+        else
+          "$PRETTIER" --write "$FILE"
+        fi
+      fi
+      case "$FILE" in
+        *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.vue|*.svelte)
+          if [[ -n "$ESLINT" ]]; then
+            "$ESLINT" "$FILE"
+          fi
+          ;;
+      esac
     fi
     ;;
 esac

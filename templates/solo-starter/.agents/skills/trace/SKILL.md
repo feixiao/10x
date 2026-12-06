@@ -13,7 +13,7 @@ Trace the target strictly in read-only mode before proposing any edit.
 
 ## Required Output
 - **Call chain**: compact numbered flow with `file:line` and key structs/interfaces.
-- **State & concurrency**: which goroutine/thread owns each state, locks held, channel/queue boundaries, and shutdown/cancel paths.
-- **Ownership & lifetime** (C/C++/CGO): allocation site, refcount/transfer point, and release site.
+- **State & concurrency/async**: which goroutine/thread/event-loop/store owns each state, locks held, channel/queue/async boundaries, and shutdown/cancel/unmount paths.
+- **Ownership & lifetime**: allocation/acquire site, transfer/refcount point, and release/close/cleanup site (C/C++ handles, Python context managers, Frontend listeners/timers).
 - **Blast radius**: callers, config/wire contracts, and existing tests covering this path.
 - **Unknowns**: external callbacks, build flags, or runtime states not visible statically.

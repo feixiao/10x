@@ -6,14 +6,26 @@
 
 ---
 
+## 🎯 核心方案：如何提效与保证质量
+
+AI 写局部语法和 happy path 很快，但容易**返工**（每次重复口述规范、改错调用链、跨工具规则失效）和**假绿**（测试自证、吞错、类型逃逸、顺手乱改无关代码）。本仓库不靠写更长的 Prompt，而是采用**四层工具无关方案**把经验外置为确定性约束：
+
+| 维度 | 核心痛点 | 我们用的方案 | 对应落地点 |
+| :--- | :--- | :--- | :--- |
+| **提效：一次配置，全工具复用** | 每开新会话重复讲规范；在 OMP / Claude Code / Cursor / Aider 间切换规则不同步 | **单一规则源 + 薄适配层 + 自动探测裁剪**：自动识别项目技术栈，生成精简规则，所有工具共用同一套约束 | `AGENTS.md` + `CLAUDE.md` / `.cursor/rules/` / `.aider.conf.yml` + [`bootstrap-starter.sh`](./scripts/bootstrap-starter.sh) |
+| **提效：低上下文负担 + 秒级反馈** | 全量规则塞进上下文稀释注意力；每次改动跑全量测试太慢 | **按需 Skills + 增量检查**：高风险流程仅触发时加载；只对改动文件/受影响包跑快检与关联测试 | `.agents/skills/` + [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) + [`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh) |
+| **保质量：改前收窄边界** | 陌生模块靠猜直接改；大改动写完 500 行才发现架构不对 | **先查再定契约**：陌生路径强制只读追踪调用链与生命周期；跨文件改动先确认契约、不变量与非目标再动笔 | `/trace` + `/spec-change` |
+| **保质量：机器门禁 + 反作弊审 Diff** | AI 静默吞错、用 `as any`/`# type: ignore` 绕过、或改弱断言骗过测试 | **两层物理拦截 + 独立审 Diff**：编辑后即时静态快检，提交前 `pre-commit` 强跑类型检查/竞态/ASan/单测；合并前专项审假绿与漏改调用方（多任务时可选 Worktree + 业务/测试 diff 物理切分） | `.githooks/pre-commit` + `/verify-diff` +（可选）[`audit-diffs.sh`](./scripts/audit-diffs.sh) |
+
+---
+
 ## ⚡ 10 秒接入任意项目
 
-在目标项目根目录执行一行命令（免 clone，自动探测 Go / C++(CMake/GN) / Rust / Python 并裁剪 `AGENTS.md`，已存在文件默认跳过不覆盖）：
+在目标项目根目录执行一行命令（免 clone，自动探测 **Go / C++(CMake/GN) / Rust / Python / 前端(TS/JS)** 并裁剪 `AGENTS.md` 命令与不变量，已存在文件默认跳过不覆盖）：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
 ```
-
 - **强制覆盖已有模板文件**：末尾加 `-s -- --force`
 - **新机器一键安装全局 `/init-solo-starter` Skill**（之后在任意项目内输入 `/init-solo-starter` 即可由 Agent 按项目定制）：
   ```bash
@@ -40,14 +52,14 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **1. 摸清调用链** | `/trace` | 只读追踪调用链、锁/并发归属与资源生命周期，不乱猜直接改 | [`trace/SKILL.md`](./templates/solo-starter/.agents/skills/trace/SKILL.md) |
 | **2. 先定契约** | `/spec-change` | 跨文件、状态机或协议改动前，先确认接口契约、不变量与非目标 | [`spec-change/SKILL.md`](./templates/solo-starter/.agents/skills/spec-change/SKILL.md) |
-| **3. 编码快检** | 编辑后自动触发（Hook / 手动） | 单文件格式化 + 静态快检（`gofmt`/`go vet`、`clang-format`/`clang-tidy`、`rustfmt`、`ruff`） | [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) |
-| **4. 验收提交** | `/verify-diff` + `git commit` | 反作弊审 Diff（查自证测试/吞错/越界）+ 增量测试（`go test -race`、CMake ASan/TSan、GN/Ninja、`cargo clippy/test`、`pytest`） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
+| **3. 编码快检** | 编辑后自动触发（Hook / 手动） | 单文件格式化 + 静态快检（`gofmt`/`go vet`、`clang-format`/`clang-tidy`、`rustfmt`、`ruff`、`biome`/`prettier`/`eslint`） | [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) |
+| **4. 验收提交** | `/verify-diff` + `git commit` | 反作弊审 Diff（查自证测试/吞错/类型逃逸/越界）+ 增量验证（`go test -race`、CMake ASan/TSan、GN/Ninja、`cargo clippy/test`、`ruff`/`pyright`/`pytest`、`tsc --noEmit`/`biome`/`eslint`/`vitest`/`jest`） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
 
 ---
 
 ## 📖 方法论与语言专项规范
 
-- **[AI 辅助编码工作流与代码质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md)**：AI 代码典型失效模式、输入硬约束、四层质量漏斗、10 分钟 Review 清单，以及 **Go + Modern C/C++（FFmpeg/WebRTC/GStreamer/NDK）+ CGO/SWIG** 专项规则与门禁配置。
+- **[AI 辅助编码工作流与代码质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md)**：AI 代码典型失效模式、输入硬约束、四层质量漏斗、10 分钟 Review 清单，以及 **Go + Modern C/C++（FFmpeg/WebRTC/GStreamer/NDK）+ CGO/SWIG + Python + 前端（TS/React/Vue）** 专项规则与门禁配置。
 
 ---
 
