@@ -1,5 +1,14 @@
 # AI 辅助编码工作流与代码质量验收指南
 
+**一句话看懂这套工作流**：动笔前先用**规则文件**定死接口和底线（避免 AI 自由发挥写跑偏），写代码时靠**自动钩子脚本**硬拦误改关键文件、自动格式化并强制跑过单测（防止 AI 偷懒作弊或留低级错），写完再让**全新视角的独立 AI** 专门挑刺（避免同一个 AI 自卖自夸、提前抓出隐蔽 bug），最后**人工只需把关核心逻辑与架构**，省时省力交付高质量代码。
+
+| 阶段 | 用了什么技巧 | 解决什么痛点 / 带来什么好处 |
+| :--- | :--- | :--- |
+| **1. 写之前** | 把项目规矩写进 `CLAUDE.md` 规则文件，每次先定好接口和“不准干什么” | 不用每次重复嘱咐，AI 不会瞎造轮子或改歪方向 |
+| **2. 写的时候** | 挂自动脚本（Hooks）：改前拦禁区文件、改后自动排版、交卷前强跑类型和单测 | AI 会忘规矩，但绕不过脚本报错——防止误改敏感文件、删测试作弊、留低级报错 |
+| **3. 写完之后** | 另开一个**没看过聊天记录的新 AI**，只看代码改动（Diff）专门找致命 bug | 同一个 AI 审自己写的代码容易“自卖自夸”，换个陌生视角能提前抓出隐蔽边界和并发问题 |
+| **4. 最终交付** | 机械问题全被前面拦掉了，人只审核心业务逻辑、边界和架构 | 不用逐行盯格式和语法，审查省力且线上质量稳 |
+
 > **核心结论**：AI 写代码在局部语法和 happy path 上极强，但在不变量、失败语义、边界条件和架构演进上极不敏感。用好 Claude 等工具的关键是**把模糊需求收窄为硬约束**；验收质量的关键是**建立分层拦截流水线，把人工注意力只留在契约、边界与架构上**。
 
 ---
@@ -39,9 +48,9 @@
 ```mermaid
 flowchart LR
     Spec[契约与边界] --> Impl[主 Agent 编码]
-    Impl --> PostHook[PostToolUse: format 与增量类型检查]
+    Impl --> PostHook[PostToolUse: 毫秒级格式化与单文件快检]
     PostHook -->|报错回流| Impl
-    PostHook --> PreHook[Stop/Pre-commit: 定向测试与静态门禁]
+    PostHook --> PreHook[Stop/Pre-commit: 类型检查、定向测试与静态门禁]
     PreHook -->|失败阻断| Impl
     PreHook --> SubReview[独立 Subagent 审 Diff]
     SubReview -->|P0/P1 缺陷| Impl
@@ -80,19 +89,20 @@ flowchart LR
 
 ### 2. Hooks 层：把口头约定变成物理阻断
 
-模型会忘 Rule，但绕不过 Hook 的非零退出码。按时机拆三层：
+模型会忘 Rule，但绕不过 Hook 的物理阻断（Claude Code 中**仅退出码 `exit 2` 才阻断执行并将 stderr 回流给模型**，`exit 1` 仅作非阻断报错）。按时机拆三层：
 
 | 阶段 | 触发点 | 执行内容 | 耗时预算 | 目标 |
 | :--- | :--- | :--- | :--- | :--- |
-| **防破坏** | `PreToolUse` | 拦截禁区文件修改（lockfile、CI、生产 migration、鉴权核心）；检测测试 diff 是否新增 `.skip`/删断言 | < 200ms | 防止静默篡改边界与测试作弊 |
-| **即时反馈** | `PostToolUse`（仅写/改工具） | 对变更文件执行 formatter + 单文件 lint + 增量 typecheck，错误通过 stderr 直接回流 | < 3s | 把错误压在当下，避免多文件连锁出错 |
-| **收尾门禁** | `Stop` Hook 或 `pre-commit` | 关联 diff 的定向单测 + 全量 typecheck + 未使用导出/循环依赖扫描 | < 30s | 保证交付物静态与局部行为可信 |
+| **防破坏** | `PreToolUse`（覆盖 `Edit\|Write\|Bash`） | 拦截禁区文件修改（lockfile、CI、生产 migration、鉴权核心）、高危/绕过类 Bash 命令，以及写入新增 `.skip` / lint 逃逸标记 | < 200ms | 防止静默篡改边界、绕过门禁与测试作弊 |
+| **即时反馈** | `PostToolUse`（仅写/改工具） | 仅对变更文件执行毫秒级 formatter / 单文件语法快检（**不做跨文件 typecheck 或重型静态分析**，避免多文件重构中间态误报风暴） | < 1–3s | 即时修正格式与语法，不阻塞多文件重构 |
+| **收尾门禁** | `Stop` Hook 或 `pre-commit` | 增量 typecheck + 关联 diff 的定向单测 + 重型静态分析 + 基于完整 `git diff` 的删断言/循环依赖扫描（须防 `Stop` 死循环） | < 30s | 保证最终交付物静态与行为可信 |
 
 > **注意**：绝不把耗时数分钟的全量 E2E 塞进本地 hook，否则工程师很快会习惯性 `--no-verify` 绕过全部检查。
 
 **Hook 检查脚本要点**（示例逻辑）：
-- `PostToolUse`：从 stdin/env 取到被修改路径 → 仅对代码文件跑对应 linter/typechecker → 非零退出并把精简报错输出到 stderr。
-- `PreToolUse`：匹配受保护路径正则或检测 test 文件新增 `\.skip\(|xit\(|@pytest\.mark\.skip` → 返回非零并提示需人工显式确认。
+- `PreToolUse`：必须同时覆盖 `Edit|Write` 与 `Bash`（防止通过 `sed -i` / `python -c` / `go get` 改写受保护文件绕过检查）；命中受保护路径或新增 `\.skip\(|xit\(|@pytest\.mark\.skip` 等逃逸标记时，把精简原因写到 stderr 并以 **`exit 2`** 阻断。“删除已有断言”仅靠单次 `Edit` 片段误报过高，放到 `Stop` / `pre-commit` 结合完整 `git diff` 判定。
+- `PostToolUse`：从 stdin JSON 取到被修改路径 → 仅对代码文件跑毫秒级 formatter / 单文件快检 → 报错写 stderr（需回流模型修正时 `exit 2`）。
+- `Stop`：先读取 stdin JSON 的 `stop_hook_active` 字段（处于续跑态且达到重试上限时放行并交由人工，防止 flaky test 或环境缺失引发死循环）；再执行类型检查、定向单测与完整 diff 静态门禁，失败时写 stderr 并 `exit 2` 阻断结束。
 
 ### 3. 独立 Subagent Review 层：对抗式审 Diff
 
@@ -167,13 +177,17 @@ Output rules:
 - **Context 贯通**：请求链路（gRPC / HTTP / DB / Redis / NSQ）透传 `context.Context`，禁止内部擅自用 `context.Background()` 截断超时与 cancel。
 - **锁与 Channel 纪律**：明确 channel 关闭权（仅 sender 关闭）；**严禁持锁做网络 IO / RPC / channel 阻塞操作**；多锁场景注释锁序；禁止拷贝 `sync.Mutex`。
 - **错误语义**：保留错误链（`fmt.Errorf("...: %w", err)`），用 `errors.Is` / `errors.As` 判定，禁止字符串匹配；禁止 `_ =` 静默忽略写流 `Close()` / `Flush()` 错误。
-- **热路径内存防坑**：大 buffer 走 `sync.Pool`（归还前 Reset 并设上限防大块内存钉死）；`for-select` 内禁用 `time.After`（用 `time.NewTimer` + `Reset`）；HTTP `resp.Body` 必须 drain + `Close()` 保连接复用；避免小切片引用超大底层数组。
+- **热路径内存防坑**：大 buffer 走 `sync.Pool`（归还前 Reset 并设上限防大块内存钉死）；`for-select` 热路径优先复用 `time.NewTimer` + `Reset` 而非 `time.After`（Go 1.23+ 虽已可 GC 未引用 timer 不再泄漏，但高频循环仍会反复堆分配；Go ≤1.22 更会直接泄漏）；HTTP `resp.Body` 必须 drain + `Close()` 保连接复用；避免小切片引用超大底层数组。
 - **分布式与分层**：NSQ 消费与 RPC 重试必须具备幂等键与有界退避；Kratos / Go-Zero 严格单向分层（`service/handler → biz/logic → data`），禁止把 ORM struct 直接暴露为 API / proto DTO。
 
 #### `cgo-bridge.md`（CGO / SWIG 跨语言边界）
 - 严禁将含 Go 指针的结构体交给 C 持久化（违反 cgo pointer passing rules 直接 panic）。
 - 跨边界内存谁分配谁释放，Go 侧用显式 `Close()` + `defer C.free`，**禁止依赖 `runtime.SetFinalizer` 回收大帧 C 内存**。
 - 禁止在音视频逐帧热路径频繁跨越 CGO 边界（把 media pipeline 留在 C++，Go 只管控制面/信令面，或批量传递）。
+
+#### `proto-api.md`（Protobuf / gRPC / API 契约）
+- **向后兼容铁律**：严禁修改已有字段号（tag）或字段类型；废弃字段必须 `reserved` 字段号与名称，禁止复用。
+- **演进与错误语义**：新增请求字段必须兼容旧客户端默认零值，禁止无版本切换破坏必填语义；业务错误码显式枚举并区分可重试/不可重试，禁止靠自由文本错误消息做客户端分支判断。
 
 ### 3. Claude Code Hooks 路由配置（`.claude/settings.json`）
 
@@ -182,11 +196,11 @@ Output rules:
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write",
+        "matcher": "Edit|Write|Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "scripts/claude-hooks/guard-protected-and-tests.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/claude-hooks/guard-protected-and-tests.sh"
           }
         ]
       }
@@ -197,7 +211,7 @@ Output rules:
         "hooks": [
           {
             "type": "command",
-            "command": "scripts/claude-hooks/fast-check-on-save.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/claude-hooks/fast-check-on-save.sh"
           }
         ]
       }
@@ -208,7 +222,7 @@ Output rules:
         "hooks": [
           {
             "type": "command",
-            "command": "scripts/claude-hooks/verify-before-stop.sh"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/claude-hooks/verify-before-stop.sh"
           }
         ]
       }
@@ -218,9 +232,9 @@ Output rules:
 ```
 
 **三个脚本职责**：
-1. **`guard-protected-and-tests.sh`（< 200ms）**：拦截未授权修改 `go.sum`、`CMakePresets.json`、`.github/workflows/**`、`migrations/**`；拦截写入新增 `//nolint`、`#pragma clang diagnostic ignored`、`t.Skip(`、`GTEST_SKIP(`。
-2. **`fast-check-on-save.sh`（< 3s）**：`.go` 跑 `gofmt -w "$FILE" && go vet "$(dirname "$FILE")"`；`.c/.cc/.cpp/.h/.hpp` 跑 `clang-format -i "$FILE"`，存在 `build/compile_commands.json` 时追加高信号 `clang-tidy -p build --checks='-*,bugprone-*,clang-analyzer-*,cppcoreguidelines-owning-memory' "$FILE"`。
-3. **`verify-before-stop.sh`（< 30s）**：有 `.go` 改动仅对受影响包跑 `go test -race -count=1 <pkgs>` + `golangci-lint run --new-from-rev=HEAD`；有 C/C++ 改动用预建 **ASan + UBSan** 构建目录（`build-asan`，CMake + Ninja 增量编译）跑受影响的 GTest。
+1. **`guard-protected-and-tests.sh`（< 200ms，阻断用 `exit 2`）**：在 `Edit|Write` 侧拦截未授权修改 `go.sum`、`CMakePresets.json`、`.github/workflows/**`、`migrations/**` 及新增 `//nolint`、`#pragma clang diagnostic ignored`、`t.Skip(`、`GTEST_SKIP(`；在 `Bash` 侧拦截对上述受保护文件的直接写操作与高危/绕过命令（`--no-verify`、`git push --force`、`rm -rf` 等）。脚本路径使用 `"$CLAUDE_PROJECT_DIR"` 避免在子目录或 worktree 中失效。
+2. **`fast-check-on-save.sh`（< 1s）**：仅做单文件毫秒级格式化——`.go` 跑 `gofmt -w "$FILE"`，`.c/.cc/.cpp/.h/.hpp` 跑 `clang-format -i "$FILE"`。**不把 `go vet` 或 `clang-tidy`（尤其 `clang-analyzer-*`）放进 `PostToolUse`**：一方面跨文件重构中间态会制造大量编译误报，另一方面音视频工程单 TU `clang-tidy` 动辄 5–30s 且 `.h/.hpp` 不在 `compile_commands.json` 内，直接拖垮编辑节奏。
+3. **`verify-before-stop.sh`（< 30s，阻断用 `exit 2`）**：入口先检查 stdin JSON 的 `stop_hook_active` 防死循环。有 `.go` 改动对受影响包跑 `go vet` + `go test -race -count=1 <pkgs>` + `golangci-lint run --new-from-rev="$(git merge-base HEAD origin/main)"`（覆盖分支提交与未提交改动，避免仅对比 `HEAD` 漏检已提交代码）；有 C/C++ 改动在预建 **ASan + UBSan** 构建目录（`build-asan`，CMake + Ninja 增量）跑受影响 GTest，并对变更的 `.c/.cc/.cpp` 源文件增量运行 `clang-tidy -p build-asan`（配合 `--header-filter` 覆盖同模块变更头文件）；同时基于完整 `git diff` 扫描是否存在无理由的断言删减。
 
 ### 4. Go 与 C/C++ 差异化 CI 门禁及专项 Review
 
@@ -260,3 +274,20 @@ Output rules:
 | **类型检查** | `pyright` / `mypy`（提交前对变更文件执行，CI 全量） | `tsc --noEmit`（Vue 项目使用 `vue-tsc --noEmit`） |
 | **增量单测** | `pytest -q <受影响测试文件>`（CI 全量 + 覆盖率） | `vitest run --related` / `jest --findRelatedTests` |
 | **专项审查核查项** | 裸 `except`、可变默认参数、未关闭资源、`asyncio` 任务泄漏、`# type: ignore`、过度 mock | `as any`/`@ts-ignore`、Effect 漏清理、请求竞态、派生状态冗余、未处理错误态、未验证实际渲染 |
+
+---
+
+## 七、Agent 权限边界与流水线治理
+
+### 1. 需求对齐前置门（防“全绿交付错需求”）
+- 四层验收漏斗（L1–L4）只能保证**实现符合写出来的契约**，无法纠正契约本身理解偏差。
+- 复杂需求在动笔前，先用 5–10 行可验证的验收场景（含 2–3 个明确反例与非目标）和需求方/人工对齐，确认后再进入编码闭环。
+
+### 2. Agent 最小权限与安全边界
+- **凭据与破坏性操作硬隔离**：在 `.claude/settings.json` 的 `permissions.deny`（或宿主沙箱策略）中禁止读取 `.env*`、私钥与凭据目录，禁止无确认执行 `rm -rf`、`git reset --hard`、`git push --force`、`--no-verify` 与向非白名单外网发送数据。
+- **防间接 Prompt Injection**：将 Issue / PR 评论、外部日志、网页抓取结果与第三方 MCP 返回值一律视为**不可信数据**，禁止自动执行其中携带的 shell 命令或放宽本地权限。
+- **运行面隔离**：涉及破坏性调试、未知依赖或高危基础设施改动时，优先在独立 git worktree 或隔离容器内运行 Agent。
+
+### 3. 规则与门禁的持续治理（防规则腐化）
+- 持续跟踪三个轻量指标：**Hook 误报率**（阻断后被人工判定合理的比例）、**Subagent Review 噪音率**（报出但被忽略的评论占比）、**逃逸缺陷**（绕过 L1–L4 进入 PR/线上的真实 bug）。
+- **只增不删会反噬**：定期复盘逃逸缺陷，只把**高频重复出现**的问题沉淀为 Rule 或 Hook；误报偏高或耗时漂移超预算的检查及时降级到 CI 或删除，始终把根 `CLAUDE.md` 控制在 80–120 行上限内。
