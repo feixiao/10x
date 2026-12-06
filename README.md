@@ -6,16 +6,18 @@
 
 ---
 
-## 🎯 核心方案：如何提效与保证质量
+## 🎯 怎么提效？怎么保证质量？
 
-AI 写局部语法和 happy path 很快，但容易**返工**（每次重复口述规范、改错调用链、跨工具规则失效）和**假绿**（测试自证、吞错、类型逃逸、顺手乱改无关代码）。本仓库不靠写更长的 Prompt，而是采用**四层工具无关方案**把经验外置为确定性约束：
+核心思路只有一句话：**别每次靠写很长的提示词管 AI，而是用「一份规则 + 三个指令 + 自动检查脚本」，把怎么写和怎么验收固定下来。**
 
-| 维度 | 核心痛点 | 我们用的方案 | 对应落地点 |
-| :--- | :--- | :--- | :--- |
-| **提效：一次配置，全工具复用** | 每开新会话重复讲规范；在 OMP / Claude Code / Cursor / Aider 间切换规则不同步 | **单一规则源 + 薄适配层 + 自动探测裁剪**：自动识别项目技术栈，生成精简规则，所有工具共用同一套约束 | `AGENTS.md` + `CLAUDE.md` / `.cursor/rules/` / `.aider.conf.yml` + [`bootstrap-starter.sh`](./scripts/bootstrap-starter.sh) |
-| **提效：低上下文负担 + 秒级反馈** | 全量规则塞进上下文稀释注意力；每次改动跑全量测试太慢 | **按需 Skills + 增量检查**：高风险流程仅触发时加载；只对改动文件/受影响包跑快检与关联测试 | `.agents/skills/` + [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) + [`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh) |
-| **保质量：改前收窄边界** | 陌生模块靠猜直接改；大改动写完 500 行才发现架构不对 | **先查再定契约**：陌生路径强制只读追踪调用链与生命周期；跨文件改动先确认契约、不变量与非目标再动笔 | `/trace` + `/spec-change` |
-| **保质量：机器门禁 + 反作弊审 Diff** | AI 静默吞错、用 `as any`/`# type: ignore` 绕过、或改弱断言骗过测试 | **两层物理拦截 + 独立审 Diff**：编辑后即时静态快检，提交前 `pre-commit` 强跑类型检查/竞态/ASan/单测；合并前专项审假绿与漏改调用方（多任务时可选 Worktree + 业务/测试 diff 物理切分） | `.githooks/pre-commit` + `/verify-diff` +（可选）[`audit-diffs.sh`](./scripts/audit-diffs.sh) |
+### 怎么提效（少重复、少返工）
+1. **配一次，所有 AI 工具通用**：一条命令自动识别项目语言，生成一份 `AGENTS.md`（同步适配 OMP / Claude Code / Cursor / Codex / Aider），不用每次开新对话重复讲规范。
+2. **不拖慢上下文，只检改动部分**：工作流指令（Skills）用到时才加载；检查脚本只针对改过的文件跑格式化、类型检查和相关测试，几秒出结果。
+
+### 怎么保证质量（不乱改、不糊弄）
+1. **动笔前先对齐**：不熟的模块先 `/trace` 查清调用链；大改动先 `/spec-change` 确认范围和边界，避免写完几百行才发现方向错了。
+2. **机器自动拦错**：改完文件自动跑格式与静态检查；`git commit` 前由 `.githooks/pre-commit` 强跑类型检查、竞态/内存检查和单测，过不了不让提交。
+3. **专门查 AI 偷懒造假**：提交前用 `/verify-diff` 审 Diff，重点抓偷删测试断言、吞掉报错、用 `as any`/`# type: ignore` 绕过检查，或顺手乱改无关代码。
 
 ---
 
