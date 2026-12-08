@@ -1,4 +1,0 @@
-read:
-  - AGENTS.md
-auto-commits: false
-test-cmd: ./scripts/verify-changed.sh

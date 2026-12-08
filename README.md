@@ -36,7 +36,7 @@ curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-
   - 前端开发可追加 `--with-frontend` 一并安装 `/ui-ux-pro-max`；离线/仅装底座加 `--no-community`。
 
 注入后目标项目获得：
-- **唯一规则源**：`AGENTS.md`（附带 `CLAUDE.md`、`.cursor/rules/00-agents.mdc`、`.aider.conf.yml` 薄适配层）
+- **唯一规则源**：`AGENTS.md`（附带 `CLAUDE.md`、`.cursor/rules/00-agents.mdc` 薄适配层）
 - **三个按需 Skills**：`.agents/skills/`（`trace` / `spec-change` / `verify-diff`，并软链到 `.claude/skills`）
 - **两层本地门禁**：`scripts/post-edit-check.sh`、`scripts/verify-changed.sh` 与 `.githooks/pre-commit`（通过 `git config core.hooksPath .githooks` 自动生效）
 
