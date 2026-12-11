@@ -60,8 +60,8 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **1. 摸清调用链** | `/trace` | 只读追踪调用链、锁/并发归属与资源生命周期，不乱猜直接改 | [`trace/SKILL.md`](./templates/solo-starter/.agents/skills/trace/SKILL.md) |
 | **2. 先定契约** | `/spec-change` | 跨文件、状态机或协议改动前，先确认接口契约、不变量与非目标 | [`spec-change/SKILL.md`](./templates/solo-starter/.agents/skills/spec-change/SKILL.md) |
-| **3. 编码快检** | 编辑后自动触发（Hook / 手动） | 单文件格式化 + 静态快检（`gofmt`/`go vet`、`clang-format`/`clang-tidy`、`rustfmt`、`ruff`、`biome`/`prettier`/`eslint`、`ktlint`/`ktfmt`） | [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) |
-| **4. 验收提交** | `/verify-diff` + `git commit` | 反作弊审 Diff（查自证测试/吞错/类型逃逸/越界）+ 增量验证（`go test -race`、CMake ASan/TSan、GN/Ninja、`cargo clippy/test`、`ruff`/`pyright`/`pytest`、`tsc --noEmit`/`biome`/`eslint`/`vitest`/`jest`、`./gradlew :<module>:testDebugUnitTest`/`lintDebug`） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
+| **3. 编码快检** | 编辑后自动触发（Hook / 手动） | 毫秒级单文件格式化与快检（`gofmt`、`clang-format`、`rustfmt`、`ruff`、`biome`/`prettier`/`eslint`、`ktlint`/`ktfmt`/`google-java-format`） | [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) |
+| **4. 验收提交** | `/verify-diff` + `git commit` | 反作弊审 Diff（查自证测试/吞错/类型逃逸/越界）+ 增量验证（`go vet`/`go test -race`、CMake ASan/TSan + `clang-tidy`、GN/Ninja、`cargo clippy/test -p`、`ruff`/`pyright`/`pytest`、`tsc --noEmit`/`biome`/`eslint`/`vitest`/`jest`、`./gradlew :<module>:testDebugUnitTest` 及全量 `lintDebug`，`pre-commit` 默认跳过慢速 `lintDebug`，可设 `VERIFY_ANDROID_LINT=1` 开启） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
 
 ---
 
@@ -95,7 +95,7 @@ flowchart LR
 | **Supervisor 状态机 + MCP 矩阵** | 需要无人值守多阶段编排、连续失败 3 次熔断、只读巡检/运维 MCP | [`scripts/supervisor.py`](./scripts/supervisor.py) · [`mcp_servers/`](./mcp_servers/) · [Supervisor 指南（归档）](./docs/archive/SUPERVISOR_GUIDE.md) · [终态蓝图](./ai_native.md) |
 | **本地统一模型网关（LiteLLM）** | 仅在使用 Aider 8:2 混合分流或统一多工具模型入口时部署（OMP / Claude Code / Cursor 直连模型无需此项） | [`configs/litellm.yaml`](./configs/litellm.yaml) · [LiteLLM 网关指南（归档）](./docs/archive/LITELLM_GUIDE.md) |
 
-*(注：若需将上述旧 `.10x/` 进阶套件注入外部项目，可使用 `./install.sh /path/to/project [--mode=full]`；运行本仓库自动化测试：`python3 tests/test_ai_native_suite.py`。)*
+*(注：若需将上述旧 `.10x/` 进阶套件注入外部项目，可使用 `./install.sh /path/to/project [--mode=full]`；运行本仓库自动化测试：`python3 tests/test_bootstrap_starter.py` 与 `python3 tests/test_ai_native_suite.py`。)*
 
 ---
 
@@ -122,5 +122,5 @@ flowchart LR
 ├── tasks/template.md                   # 进阶：任务契约卡模板
 ├── ai_native.md                        # 进阶：终态目标蓝图
 ├── install.sh                          # 进阶：旧 .10x/ 套件注入脚本
-└── tests/test_ai_native_suite.py       # 自动化验证测试套件
+└── tests/                              # 自动化验证测试套件（test_bootstrap_starter.py / test_ai_native_suite.py）
 ```
