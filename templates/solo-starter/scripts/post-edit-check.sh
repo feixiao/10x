@@ -18,6 +18,19 @@ if [[ -z "$FILE" ]] && ! [[ -t 0 ]]; then
 fi
 [[ -n "$FILE" && -f "$FILE" ]] || exit 0
 
+# @lang:python
+find_py_bin() {
+  local bin="$1"
+  if [[ -x "./.venv/bin/$bin" ]]; then
+    printf '%s\n' "./.venv/bin/$bin"
+  elif [[ -x "./venv/bin/$bin" ]]; then
+    printf '%s\n' "./venv/bin/$bin"
+  elif command -v "$bin" >/dev/null 2>&1; then
+    command -v "$bin"
+  fi
+}
+# @endlang
+
 # @lang:frontend
 find_node_bin() {
   local bin="$1"
@@ -43,9 +56,6 @@ case "$FILE" in
         gofmt -w "$FILE"
       fi
     fi
-    pkg_dir="$(dirname "$FILE")"
-    [[ "$pkg_dir" == /* || "$pkg_dir" == .* ]] || pkg_dir="./$pkg_dir"
-    go vet "$pkg_dir"
     ;;
 # @endlang
 # @lang:cpp
@@ -57,12 +67,6 @@ case "$FILE" in
         clang-format -i "$FILE"
       fi
     fi
-    for cc_dir in build-asan build out out/Default; do
-      if [[ -f "$cc_dir/compile_commands.json" ]] && command -v clang-tidy >/dev/null 2>&1; then
-        clang-tidy -p "$cc_dir" --quiet "$FILE"
-        break
-      fi
-    done
     ;;
 # @endlang
 # @lang:rust
@@ -78,18 +82,19 @@ case "$FILE" in
 # @endlang
 # @lang:python
   *.py)
-    if command -v ruff >/dev/null 2>&1; then
+    RUFF="$(find_py_bin ruff || true)"
+    if [[ -n "$RUFF" ]]; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
-        ruff format --check "$FILE"
+        "$RUFF" format --check "$FILE"
       else
-        ruff format "$FILE"
+        "$RUFF" format "$FILE"
       fi
-      ruff check "$FILE"
+      "$RUFF" check "$FILE"
     fi
     ;;
 # @endlang
 # @lang:frontend
-  *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.vue|*.svelte|*.css|*.scss)
+  *.ts|*.tsx|*.mts|*.cts|*.vue|*.svelte|*.js|*.jsx|*.mjs|*.cjs|*.css|*.scss)
     BIOME="$(find_node_bin biome || true)"
     PRETTIER="$(find_node_bin prettier || true)"
     ESLINT="$(find_node_bin eslint || true)"
@@ -108,12 +113,38 @@ case "$FILE" in
         fi
       fi
       case "$FILE" in
-        *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.vue|*.svelte)
+        *.ts|*.tsx|*.mts|*.cts|*.vue|*.svelte|*.js|*.jsx|*.mjs|*.cjs)
           if [[ -n "$ESLINT" ]]; then
             "$ESLINT" "$FILE"
           fi
           ;;
       esac
+    fi
+    ;;
+# @endlang
+# @lang:android
+  *.kt|*.kts)
+    if command -v ktlint >/dev/null 2>&1; then
+      if [[ "$CHECK_ONLY" -eq 1 ]]; then
+        ktlint "$FILE"
+      else
+        ktlint --format "$FILE"
+      fi
+    elif command -v ktfmt >/dev/null 2>&1; then
+      if [[ "$CHECK_ONLY" -eq 1 ]]; then
+        ktfmt --dry-run --set-exit-if-changed "$FILE"
+      else
+        ktfmt "$FILE"
+      fi
+    fi
+    ;;
+  *.java)
+    if command -v google-java-format >/dev/null 2>&1; then
+      if [[ "$CHECK_ONLY" -eq 1 ]]; then
+        google-java-format --dry-run --set-exit-if-changed "$FILE"
+      else
+        google-java-format -i "$FILE"
+      fi
     fi
     ;;
 # @endlang

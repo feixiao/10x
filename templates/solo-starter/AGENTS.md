@@ -20,26 +20,33 @@ Single source of truth for all coding agents (OMP, Claude Code, Codex, Cursor, O
 - Python targeted test: `pytest -q <path/to/test_file.py>`
 <!-- @endlang -->
 <!-- @lang:frontend -->
-- Frontend typecheck: `npx tsc --noEmit`
-- Frontend lint & test: `npm run lint` / `npm test` (prefer single-file vitest/jest)
+- Frontend (TS) typecheck: `npx tsc --noEmit`
+- Frontend (TS) lint & test: `npm run lint` / `npm test` (prefer single-file vitest/jest)
+<!-- @endlang -->
+<!-- @lang:android -->
+- Android unit test: `./gradlew :<module>:testDebugUnitTest --tests '<fqcn.TestMethod>'`
+- Android lint: `./gradlew :<module>:lintDebug` (plus `ktlintCheck` / `detekt` if configured)
 <!-- @endlang -->
 - Changed-scope verification: `./scripts/verify-changed.sh`
 
 ## Architecture & Invariants
 <!-- @lang:go -->
-- Go: every spawned goroutine must have an explicit exit path (`context.Context` or channel close), race-free state access, and no blocking IO while holding locks.
+- Go: every spawned goroutine must have an explicit exit path (`context.Context` or channel close), race-free state access, and no blocking IO while holding locks; wrap errors with `%w` (`errors.Is`/`errors.As`) and always `defer` close `resp.Body`/handles.
 <!-- @endlang -->
 <!-- @lang:cpp -->
-- C/C++: prefer RAII; explicitly trace refcounts/free paths for raw handles (e.g. `AVFrame`/`AVPacket`, C callbacks, CGO boundaries) and avoid per-packet heap allocations on hot paths.
+- C/C++: prefer RAII; explicitly trace refcounts/free paths for raw handles (e.g. `AVFrame`/`AVPacket`, C callbacks, CGO boundaries), avoid per-packet heap allocations on hot paths, never return dangling `std::string_view`/`std::span`, and never throw C++ exceptions across C-ABI boundaries.
 <!-- @endlang -->
 <!-- @lang:rust -->
-- Rust: propagate errors explicitly (no `.unwrap()`/`.expect()` in production paths without proven invariant) and never block inside async executors.
+- Rust: propagate errors explicitly (no `.unwrap()`/`.expect()` in production paths without proven invariant), never block inside async executors, and never hold `std::sync::MutexGuard` across `.await`.
 <!-- @endlang -->
 <!-- @lang:python -->
 - Python: annotate public APIs; never use bare `except:`, silent fallback defaults, or mutable default args; always close resources/sessions (`with`/`async with`) and propagate `asyncio.CancelledError`.
 <!-- @endlang -->
 <!-- @lang:frontend -->
-- Frontend (TS/JS): preserve strict types (no `as any` / `@ts-ignore` without inline justification); clean up effects/listeners/timers and guard async races (`AbortController`/stale checks); derive state instead of syncing via effects.
+- Frontend (TypeScript): write new code in strict TypeScript (no `any` / `as any` / `@ts-ignore` / `@ts-expect-error` without inline justification; prefer `unknown` + narrowing, and validate external/API JSON at boundaries instead of bare `as Type`); clean up effects/listeners/timers, guard async races (`AbortController`/stale checks), keep hook dependencies honest, and derive state instead of syncing via effects.
+<!-- @endlang -->
+<!-- @lang:android -->
+- Android (Kotlin/Java): never block the main thread (dispatch disk/network/heavy work to `Dispatchers.IO`/`Default`); tie coroutines/listeners/observers to `viewModelScope`/`lifecycleScope` (`repeatOnLifecycle`) and never retain `Activity`/`View` `Context` past lifecycle; keep Compose UI state immutable/hoisted and preserve critical UI state via `SavedStateHandle`; protect reflective/serialized models from R8/ProGuard (`@Keep`/rules); for JNI/NDK, never cache `JNIEnv*` across threads and release local refs in loops.
 <!-- @endlang -->
 - Exported symbol, API/schema, or ABI change: find all callers via LSP/AST first and migrate callers + assertions in the same edit.
 - Never swallow errors silently or weaken tests to pass; keep edits strictly scoped to the task.

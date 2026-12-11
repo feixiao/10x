@@ -92,14 +92,15 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
             self.assertNotIn("cargo clippy", agents)
             self.assertNotIn("ruff check", agents)
             self.assertNotIn("tsc --noEmit", agents)
-
             post_edit = read_text(repo / "scripts" / "post-edit-check.sh")
             self.assertIn("*.go)", post_edit)
+            self.assertNotIn("go vet", post_edit)
             self.assertNotIn("find_node_bin", post_edit)
+            self.assertNotIn("find_py_bin", post_edit)
             self.assertNotIn("clang-format", post_edit)
+            self.assertNotIn("clang-tidy", post_edit)
             self.assertNotIn("rustfmt", post_edit)
             self.assertNotIn("ruff format", post_edit)
-
             verify = read_text(repo / "scripts" / "verify-changed.sh")
             self.assertIn("go test -race", verify)
             self.assertNotIn("find_node_bin", verify)
@@ -198,7 +199,7 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
             init_git_repo(repo)
             res = run_bootstrap(repo, "--lang=all")
             self.assertEqual(res.returncode, 0, res.stderr)
-            self.assertIn("[lang]   Languages: go,cpp,rust,python,frontend", res.stdout)
+            self.assertIn("[lang]   Languages: go,cpp,rust,python,frontend,android", res.stdout)
             assert_no_markers(self, repo)
             assert_valid_shell(
                 self,
@@ -220,7 +221,7 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
                 repo / "scripts" / "verify-changed.sh",
             )
             agents = read_text(repo / "AGENTS.md")
-            for token in ["go test -race", "cmake --build", "cargo clippy", "ruff check", "tsc --noEmit"]:
+            for token in ["go test -race", "cmake --build", "cargo clippy", "ruff check", "tsc --noEmit", "testDebugUnitTest"]:
                 self.assertIn(token, agents)
 
     def test_agents_md_specializations_gn_and_pnpm(self) -> None:
@@ -334,6 +335,117 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
             self.assertNotIn("go test -race", read_text(repo / "AGENTS.md"))
             self.assertIn("*.rs)", read_text(repo / "scripts" / "post-edit-check.sh"))
             self.assertNotIn("*.go)", read_text(repo / "scripts" / "post-edit-check.sh"))
+
+    def test_auto_detect_android_trims_specializes_and_scopes_gradle(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            (repo / "app" / "src" / "main" / "kotlin").mkdir(parents=True)
+            (repo / "app" / "build.gradle.kts").write_text(
+                'plugins { id("com.android.application") }\n', encoding="utf-8"
+            )
+            (repo / "app" / "src" / "main" / "AndroidManifest.xml").write_text(
+                "<manifest/>\n", encoding="utf-8"
+            )
+
+            res = run_bootstrap(repo)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("[detect] Languages: android", res.stdout)
+            assert_no_markers(self, repo)
+            assert_valid_shell(
+                self,
+                repo / "scripts" / "post-edit-check.sh",
+                repo / "scripts" / "verify-changed.sh",
+            )
+
+            agents = read_text(repo / "AGENTS.md")
+            self.assertIn("./gradlew :app:testDebugUnitTest", agents)
+            self.assertIn("./gradlew :app:lintDebug", agents)
+            self.assertIn("Dispatchers.IO", agents)
+            self.assertNotIn("go test -race", agents)
+            self.assertNotIn("tsc --noEmit", agents)
+
+            post_edit = read_text(repo / "scripts" / "post-edit-check.sh")
+            self.assertIn("*.kt|*.kts)", post_edit)
+            self.assertIn("ktlint", post_edit)
+            self.assertNotIn("*.go)", post_edit)
+            self.assertNotIn("find_node_bin", post_edit)
+
+            verify = read_text(repo / "scripts" / "verify-changed.sh")
+            self.assertIn("testDebugUnitTest", verify)
+            self.assertNotIn("go test -race", verify)
+            self.assertNotIn("find_node_bin", verify)
+
+            vdiff = read_text(repo / ".agents" / "skills" / "verify-diff" / "SKILL.md")
+            self.assertIn("@SuppressLint", vdiff)
+            self.assertIn("GlobalScope", vdiff)
+            self.assertNotIn("t.Skip", vdiff)
+            self.assertNotIn("eslint-disable", vdiff)
+
+            # Smoke-test generated verify-changed.sh module scoping with a stub ./gradlew
+            log_file = repo / "gradlew.args"
+            gradlew = repo / "gradlew"
+            gradlew.write_text(
+                f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" > "{log_file}"\n',
+                encoding="utf-8",
+            )
+            gradlew.chmod(0o755)
+            (repo / "app" / "src" / "main" / "kotlin" / "Main.kt").write_text(
+                "fun main() {}\n", encoding="utf-8"
+            )
+            subprocess.run(["git", "add", "app/src/main/kotlin/Main.kt"], cwd=repo, check=True)
+            v_staged = subprocess.run(
+                ["bash", "./scripts/verify-changed.sh", "--staged"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(v_staged.returncode, 0, v_staged.stderr)
+            self.assertEqual(read_text(log_file).strip(), ":app:testDebugUnitTest")
+
+            v_lint = subprocess.run(
+                ["bash", "./scripts/verify-changed.sh", "--staged"],
+                cwd=repo,
+                env={**os.environ, "VERIFY_ANDROID_LINT": "1"},
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(v_lint.returncode, 0, v_lint.stderr)
+            self.assertEqual(read_text(log_file).strip(), ":app:testDebugUnitTest :app:lintDebug")
+
+    def test_android_ndk_detection_alias_and_non_android_gradle_ignored(self) -> None:
+        # Android + NDK C++
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            (repo / "app" / "src" / "main" / "cpp").mkdir(parents=True)
+            (repo / "app" / "src" / "main" / "AndroidManifest.xml").write_text("<manifest/>\n", encoding="utf-8")
+            (repo / "app" / "src" / "main" / "cpp" / "CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.22)\n", encoding="utf-8")
+            res = run_bootstrap(repo)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("[detect] Languages: cpp,android", res.stdout)
+
+        # Non-Android JVM Gradle must not be misclassified as Android
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            (repo / "build.gradle.kts").write_text('plugins { kotlin("jvm") version "2.0.0" }\n', encoding="utf-8")
+            res = run_bootstrap(repo)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("No language manifest found; installing all languages", res.stdout)
+
+        # Explicit --lang=kt,ts selects frontend (TS-first) and android
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            res = run_bootstrap(repo, "--lang=kt,ts")
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("[lang]   Languages: frontend,android", res.stdout)
+            agents = read_text(repo / "AGENTS.md")
+            self.assertIn("Frontend (TypeScript)", agents)
+            self.assertIn("npx tsc --noEmit", agents)
+            self.assertIn("Android (Kotlin/Java)", agents)
+            self.assertNotIn("go test -race", agents)
 
 
 if __name__ == "__main__":

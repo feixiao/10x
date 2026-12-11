@@ -11,19 +11,22 @@ Run deterministic verification on the current diff, then audit the diff skeptica
 3. Audit the diff against this checklist:
    - **Fake-green & escapes**: weakened assertions, skipped tests, swallowed errors, lint/type suppressions without justification, or mocks hiding real behavior.
 <!-- @lang:go -->
-     - Go: `t.Skip`, `_ = err`, `//nolint`, unclosed defer/unlock on early return, goroutine leaks, or slice aliasing races.
+     - Go: `t.Skip`, `_ = err`, `//nolint`, unclosed `resp.Body`/defer/unlock on early return, goroutine leaks, or slice aliasing races.
 <!-- @endlang -->
 <!-- @lang:cpp -->
-     - C/C++: `GTEST_SKIP`, `#pragma ... diagnostic ignored`, raw pointer/refcount leaks (`AVFrame`/`AVPacket`), missing unlock on early return, or hot-path heap allocations.
+     - C/C++: `GTEST_SKIP`, `#pragma ... diagnostic ignored`, raw pointer/refcount leaks (`AVFrame`/`AVPacket`), dangling `string_view`/`span`, exceptions crossing C-ABI, missing unlock on early return, or hot-path heap allocations.
 <!-- @endlang -->
 <!-- @lang:rust -->
-     - Rust: `#[ignore]`, `#[allow(...)]`, new `.unwrap()`/`.expect()` in production paths, `unsafe` without safety invariant, or blocking inside async.
+     - Rust: `#[ignore]`, `#[allow(...)]`, new `.unwrap()`/`.expect()` in production paths, `unsafe` without safety invariant, `std::sync::MutexGuard` held across `.await`, or blocking inside async.
 <!-- @endlang -->
 <!-- @lang:python -->
      - Python: `pytest.mark.skip`, bare `except:`, `# type: ignore` / `# noqa`, unclosed files/sessions, mutable default args, or swallowed `asyncio.CancelledError`.
 <!-- @endlang -->
 <!-- @lang:frontend -->
-     - Frontend: `.skip` / `.only`, `as any` / `@ts-ignore` / `eslint-disable`, missing effect/listener/`AbortController` cleanup, stale async races, or leftover `console.log`.
+     - Frontend (TS): `.skip` / `.only`, `any` / `as any` / `@ts-ignore` / `@ts-expect-error` / `eslint-disable`, unchecked `as Type` on external JSON, suppressed hook deps, missing effect/listener/`AbortController` cleanup, stale async races, or leftover `console.log`.
+<!-- @endlang -->
+<!-- @lang:android -->
+     - Android: `@Ignore`, `@Suppress` / `@SuppressLint` / `tools:ignore`, `runBlocking` or I/O on main thread, `GlobalScope`, leaked `Activity`/`View` `Context`, uncancelled collectors/listeners, missing R8 `@Keep` on serialized models, or swallowed `CancellationException`.
 <!-- @endlang -->
    - **Missed callers & contracts**: changed return value, error/API schema, type/struct zero-value, or exported signature without updating all callers/tests.
    - **Scope creep**: unrelated refactors, leftover debug logs, or throwaway files.

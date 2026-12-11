@@ -27,7 +27,10 @@ Trace the target strictly in read-only mode before proposing any edit.
   - Python: resource/session lifetime (`with`/`async with`), event-loop task cancellation (`asyncio.CancelledError`), and shared mutable state.
 <!-- @endlang -->
 <!-- @lang:frontend -->
-  - Frontend: component/store state ownership, effect/listener/timer cleanup, unmount paths, and async race guards (`AbortController`).
+  - Frontend (TS): typed state/store ownership, effect/listener/timer cleanup, unmount paths, and async race guards (`AbortController`).
+<!-- @endlang -->
+<!-- @lang:android -->
+  - Android: main-thread vs coroutine dispatcher (`Dispatchers.Main`/`IO`/`Default`), `Activity`/`Fragment`/`ViewModel` lifecycle & `CoroutineScope` ownership, `Context`/listener release, and JNI/NDK `JNIEnv*`/ref boundary.
 <!-- @endlang -->
 - **Blast radius**: callers, config/API/wire contracts, and existing tests covering this path.
 - **Unknowns**: external callbacks, build/feature flags, or runtime states not visible statically.

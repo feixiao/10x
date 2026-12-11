@@ -23,13 +23,13 @@
 
 ## ⚡ 10 秒接入任意项目
 
-在目标项目根目录执行一行命令（免 clone，自动探测根目录及一级子目录的 **Go / C++(CMake/GN) / Rust / Python / 前端(TS/JS)**，**按语言裁剪 `AGENTS.md`、检查脚本与 3 个本地 Skills**，已存在文件默认跳过不覆盖）：
+在目标项目根目录执行一行命令（免 clone，自动探测根目录及一级子目录的 **Go / C++(CMake/GN) / Rust / Python / 前端(TS) / Android(Kotlin/Java)**，**按语言裁剪 `AGENTS.md`、检查脚本与 3 个本地 Skills**，已存在文件默认跳过不覆盖）：
 
 ```bash
 # 自动探测项目语言并裁剪安装
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
 
-# 或显式指定语言（支持单语言或逗号组合：go / cpp / rust / python / frontend / all）
+# 或显式指定语言（支持单语言或逗号组合：go / cpp / rust / python / frontend / android / all）
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go,cpp
 ```
@@ -60,8 +60,8 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **1. 摸清调用链** | `/trace` | 只读追踪调用链、锁/并发归属与资源生命周期，不乱猜直接改 | [`trace/SKILL.md`](./templates/solo-starter/.agents/skills/trace/SKILL.md) |
 | **2. 先定契约** | `/spec-change` | 跨文件、状态机或协议改动前，先确认接口契约、不变量与非目标 | [`spec-change/SKILL.md`](./templates/solo-starter/.agents/skills/spec-change/SKILL.md) |
-| **3. 编码快检** | 编辑后自动触发（Hook / 手动） | 单文件格式化 + 静态快检（`gofmt`/`go vet`、`clang-format`/`clang-tidy`、`rustfmt`、`ruff`、`biome`/`prettier`/`eslint`） | [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) |
-| **4. 验收提交** | `/verify-diff` + `git commit` | 反作弊审 Diff（查自证测试/吞错/类型逃逸/越界）+ 增量验证（`go test -race`、CMake ASan/TSan、GN/Ninja、`cargo clippy/test`、`ruff`/`pyright`/`pytest`、`tsc --noEmit`/`biome`/`eslint`/`vitest`/`jest`） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
+| **3. 编码快检** | 编辑后自动触发（Hook / 手动） | 单文件格式化 + 静态快检（`gofmt`/`go vet`、`clang-format`/`clang-tidy`、`rustfmt`、`ruff`、`biome`/`prettier`/`eslint`、`ktlint`/`ktfmt`） | [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) |
+| **4. 验收提交** | `/verify-diff` + `git commit` | 反作弊审 Diff（查自证测试/吞错/类型逃逸/越界）+ 增量验证（`go test -race`、CMake ASan/TSan、GN/Ninja、`cargo clippy/test`、`ruff`/`pyright`/`pytest`、`tsc --noEmit`/`biome`/`eslint`/`vitest`/`jest`、`./gradlew :<module>:testDebugUnitTest`/`lintDebug`） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
 
 ---
 

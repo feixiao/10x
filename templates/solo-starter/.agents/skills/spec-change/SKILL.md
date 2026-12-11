@@ -11,19 +11,22 @@ Produce a concise change contract before modifying any file. Stop and wait for c
 2. State explicit invariants that must hold after the change:
    - API/schema/wire backward compatibility (or explicit breaking cutover).
 <!-- @lang:go -->
-   - Go: goroutine exit paths (`context.Context`/channel close), race-free state access, and error propagation.
+   - Go: goroutine exit paths (`context.Context`/channel close), race-free state access, `%w` error wrapping, and `defer` resource cleanup (`resp.Body`/files).
 <!-- @endlang -->
 <!-- @lang:cpp -->
-   - C/C++: RAII/refcount ownership, C-ABI/CGO boundaries, error-path cleanup, and hot-path allocation bounds.
+   - C/C++: RAII/refcount ownership, `string_view`/`span` lifetime, C-ABI/CGO boundaries (no exceptions across C-ABI), error-path cleanup, and hot-path allocation bounds.
 <!-- @endlang -->
 <!-- @lang:rust -->
-   - Rust: explicit error propagation (no unguarded `.unwrap()`/`.expect()`), ownership/`Send`/`Sync`, and non-blocking async paths.
+   - Rust: explicit error propagation (no unguarded `.unwrap()`/`.expect()`), ownership/`Send`/`Sync`, no `std::sync::MutexGuard` across `.await`, and non-blocking async paths.
 <!-- @endlang -->
 <!-- @lang:python -->
    - Python: public type annotations, `with`/`async with` resource cleanup, and `asyncio.CancelledError` propagation.
 <!-- @endlang -->
 <!-- @lang:frontend -->
-   - Frontend: strict TS contracts, effect/listener/timer cleanup, `AbortController`/stale-async guards, and derived state.
+   - Frontend (TS): strict TypeScript contracts (validate external/API payloads at boundaries, no unguarded `any`/casts), effect/listener/timer cleanup, `AbortController`/stale-async guards, honest hook deps, and derived state.
+<!-- @endlang -->
+<!-- @lang:android -->
+   - Android: main-thread safety, lifecycle-bound coroutines/observers (no `GlobalScope` or leaked `Context`), Compose state hoisting/immutability, `SavedStateHandle`/process-death state, R8/ProGuard keep rules for serialized models, and JNI/NDK ref lifecycle.
 <!-- @endlang -->
 3. Define the exact red-to-green verification commands (narrowest test/lint/typecheck covering the change + edge cases).
 <!-- @lang:go -->
@@ -39,7 +42,10 @@ Produce a concise change contract before modifying any file. Stop and wait for c
    - Python: `ruff check`, `pyright`/`mypy`, and targeted `pytest -q <test_file.py>`.
 <!-- @endlang -->
 <!-- @lang:frontend -->
-   - Frontend: `tsc --noEmit`, `biome`/`eslint`, and targeted `vitest`/`jest` (plus browser check for UI changes).
+   - Frontend (TS): `tsc --noEmit` (or `vue-tsc --noEmit`), `biome`/`eslint`, and targeted `vitest`/`jest` (plus browser check for UI changes).
+<!-- @endlang -->
+<!-- @lang:android -->
+   - Android: `./gradlew :<module>:testDebugUnitTest --tests '<TestFilter>'` and `./gradlew :<module>:lintDebug` (plus `ktlint`/`detekt` if configured).
 <!-- @endlang -->
 
 ## Output Format

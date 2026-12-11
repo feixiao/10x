@@ -5,7 +5,7 @@ set -euo pipefail
 # 用法:
 #   项目级接入（默认自动探测技术栈，裁剪 AGENTS.md / 检查脚本 / Skills）:
 #     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
-#   显式指定语言（单语言或多语言组合，支持 go/cpp/rust/python/frontend/all）:
+#   显式指定语言（单语言或多语言组合，支持 go/cpp/rust/python/frontend/android/all）:
 #     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go,cpp
 #   个人全局初始化（新机器一次，装 /init-solo-starter + 精选社区优质 Skills，默认设为按需调用）:
 #     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill [--lang=frontend|--with-frontend] [--no-community] [--force]
@@ -15,7 +15,7 @@ INSTALL_SKILL=0
 WITH_FRONTEND=0
 NO_COMMUNITY=0
 LANG_ARGS=""
-ALL_LANGS="go,cpp,rust,python,frontend"
+ALL_LANGS="go,cpp,rust,python,frontend,android"
 
 usage() {
   cat <<'EOF'
@@ -23,8 +23,8 @@ Usage: bootstrap-starter.sh [OPTIONS]
   (default)          Install solo-starter rules, 3 lightweight skills, and local gates into current repo.
                      Auto-detects repo languages and trims AGENTS.md, scripts, and skills accordingly.
   --lang <list>      Explicitly select languages (comma-separated or repeated):
-                     go, cpp, rust, python, frontend, all
-                     Aliases: golang, c/c++/cc/cxx, rs, py, ts/js/typescript/javascript/fe/web/react/vue
+                     go, cpp, rust, python, frontend, android, all
+                     Aliases: golang, c/c++/cc/cxx, rs, py, ts/typescript/fe/web/react/vue/js, kotlin/kt
   --force            Overwrite existing files/skills
   --install-skill    Install global skills into ~/.agents/skills (alias: --setup-global)
   --with-frontend    With --install-skill: also install ui-ux-pro-max globally
@@ -68,7 +68,7 @@ done
 
 normalize_langs() {
   local raw="$1"
-  local has_go=0 has_cpp=0 has_rust=0 has_python=0 has_frontend=0
+  local has_go=0 has_cpp=0 has_rust=0 has_python=0 has_frontend=0 has_android=0
   local items=()
   local item norm
   IFS=',' read -r -a items <<< "$raw"
@@ -77,7 +77,7 @@ normalize_langs() {
     [[ -n "$norm" ]] || continue
     case "$norm" in
       all)
-        has_go=1; has_cpp=1; has_rust=1; has_python=1; has_frontend=1
+        has_go=1; has_cpp=1; has_rust=1; has_python=1; has_frontend=1; has_android=1
         ;;
       go|golang)
         has_go=1
@@ -91,12 +91,15 @@ normalize_langs() {
       python|py)
         has_python=1
         ;;
-      frontend|fe|ts|js|typescript|javascript|web|react|vue|svelte|node)
+      frontend|fe|ts|typescript|js|javascript|web|react|vue|svelte|node)
         has_frontend=1
+        ;;
+      android|kotlin|kt)
+        has_android=1
         ;;
       *)
         echo "[error] Unsupported language in --lang: '$item'" >&2
-        echo "Supported: go, cpp, rust, python, frontend, all" >&2
+        echo "Supported: go, cpp, rust, python, frontend, android, all" >&2
         exit 2
         ;;
     esac
@@ -108,9 +111,10 @@ normalize_langs() {
   [[ "$has_rust" -eq 1 ]] && out="${out:+${out},}rust"
   [[ "$has_python" -eq 1 ]] && out="${out:+${out},}python"
   [[ "$has_frontend" -eq 1 ]] && out="${out:+${out},}frontend"
+  [[ "$has_android" -eq 1 ]] && out="${out:+${out},}android"
   if [[ -z "$out" ]]; then
     echo "[error] --lang specified no valid languages" >&2
-    echo "Supported: go, cpp, rust, python, frontend, all" >&2
+    echo "Supported: go, cpp, rust, python, frontend, android, all" >&2
     exit 2
   fi
   printf '%s\n' "$out"
@@ -275,6 +279,23 @@ skip_dirs = {
 
 found = set()
 
+def is_android_gradle(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            head = f.read(16384)
+    except OSError:
+        return False
+    markers = (
+        "com.android.application",
+        "com.android.library",
+        "com.android.dynamic-feature",
+        "com.android.test",
+        "libs.plugins.android",
+        "android {",
+        "android(",
+    )
+    return any(m in head for m in markers)
+
 def inspect_dir(dirpath, depth):
     try:
         entries = set(os.listdir(dirpath))
@@ -287,6 +308,7 @@ def inspect_dir(dirpath, depth):
         or os.path.isdir(os.path.join(dirpath, "build-asan"))
         or os.path.isdir(os.path.join(dirpath, "build-tsan"))
         or os.path.isfile(os.path.join(dirpath, "out", "Default", "build.ninja"))
+        or os.path.isfile(os.path.join(dirpath, "src", "main", "cpp", "CMakeLists.txt"))
     ):
         found.add("cpp")
     if "Cargo.toml" in entries:
@@ -295,6 +317,15 @@ def inspect_dir(dirpath, depth):
         found.add("python")
     if {"package.json", "tsconfig.json"} & entries:
         found.add("frontend")
+    if (
+        "AndroidManifest.xml" in entries
+        or os.path.isfile(os.path.join(dirpath, "src", "main", "AndroidManifest.xml"))
+        or any(
+            name in entries and is_android_gradle(os.path.join(dirpath, name))
+            for name in ("build.gradle", "build.gradle.kts")
+        )
+    ):
+        found.add("android")
 
     if depth < 1:
         for name in sorted(entries):
@@ -305,7 +336,7 @@ def inspect_dir(dirpath, depth):
                 inspect_dir(child, depth + 1)
 
 inspect_dir(root, 0)
-order = ["go", "cpp", "rust", "python", "frontend"]
+order = ["go", "cpp", "rust", "python", "frontend", "android"]
 print(",".join(lang for lang in order if lang in found))
 PY
 }
@@ -388,11 +419,18 @@ def specialize_agents_md(text, root):
             run_cmd, test_cmd, exec_cmd = "yarn", "yarn test", "yarn"
 
         if os.path.isfile(os.path.join(root, "package.json")) and not has_tsconfig(root):
-            text = text.replace("- Frontend typecheck: `npx tsc --noEmit`\n", "")
+            text = text.replace("- Frontend (TS) typecheck: `npx tsc --noEmit`\n", "")
         else:
             text = text.replace("`npx tsc --noEmit`", f"`{exec_cmd} tsc --noEmit`")
         text = text.replace("`npm run lint`", f"`{run_cmd} lint`")
         text = text.replace("`npm test`", f"`{test_cmd}`")
+
+    if "android" in selected:
+        if (
+            os.path.isfile(os.path.join(root, "app", "build.gradle"))
+            or os.path.isfile(os.path.join(root, "app", "build.gradle.kts"))
+        ):
+            text = text.replace(":<module>:", ":app:")
 
     return text
 
