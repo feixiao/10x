@@ -12,6 +12,7 @@ else
 fi
 [[ -n "$CHANGED" ]] || { echo "No changed files."; exit 0; }
 
+# @lang:frontend
 find_node_bin() {
   local bin="$1"
   if [[ -x "./node_modules/.bin/$bin" ]]; then
@@ -20,8 +21,10 @@ find_node_bin() {
     command -v "$bin"
   fi
 }
+# @endlang
 
-# 1. Go：受影响包的 race 单测 + golangci-lint
+# @lang:go
+# Go：受影响包的 race 单测 + golangci-lint
 GO_PKGS="$(printf '%s\n' "$CHANGED" | awk '/\.go$/ {if (index($0, "/") == 0) print "."; else {sub(/\/[^\/]+$/, ""); print "./" $0}}' | sort -u)"
 if [[ -n "$GO_PKGS" && -f go.mod ]]; then
   echo "==> go test -race on changed packages"
@@ -33,8 +36,10 @@ if [[ -n "$GO_PKGS" && -f go.mod ]]; then
     golangci-lint run $GO_PKGS
   fi
 fi
+# @endlang
 
-# 2. C/C++：增量构建并跑测试（支持 CMake ASan/TSan 与 GN+Ninja）
+# @lang:cpp
+# C/C++：增量构建并跑测试（支持 CMake ASan/TSan 与 GN+Ninja）
 CPP_FILES="$(printf '%s\n' "$CHANGED" | grep -E '\.(c|cc|cpp|cxx|h|hpp)$' || true)"
 if [[ -n "$CPP_FILES" ]]; then
   for san_dir in build-asan build-tsan; do
@@ -51,8 +56,10 @@ if [[ -n "$CPP_FILES" ]]; then
     fi
   done
 fi
+# @endlang
 
-# 3. Rust：clippy + cargo test
+# @lang:rust
+# Rust：clippy + cargo test
 RS_FILES="$(printf '%s\n' "$CHANGED" | grep -E '\.rs$' || true)"
 if [[ -n "$RS_FILES" && -f Cargo.toml ]]; then
   if cargo clippy --version >/dev/null 2>&1; then
@@ -62,8 +69,10 @@ if [[ -n "$RS_FILES" && -f Cargo.toml ]]; then
   echo "==> cargo test"
   cargo test
 fi
+# @endlang
 
-# 4. Python：ruff + 类型检查 (pyright/mypy) + 优先定向 pytest
+# @lang:python
+# Python：ruff + 类型检查 (pyright/mypy) + 优先定向 pytest
 PY_ARR=()
 while IFS= read -r f; do
   [[ -n "$f" && -f "$f" ]] && PY_ARR+=("$f")
@@ -106,8 +115,10 @@ if [[ "${#PY_ARR[@]}" -gt 0 ]]; then
     fi
   fi
 fi
+# @endlang
 
-# 5. 前端 (TS/JS/React/Vue/Svelte/CSS)：类型检查 + lint + 关联单测
+# @lang:frontend
+# 前端 (TS/JS/React/Vue/Svelte/CSS)：类型检查 + lint + 关联单测
 FE_ARR=()
 FE_CODE_ARR=()
 while IFS= read -r f; do
@@ -156,3 +167,4 @@ if [[ "${#FE_ARR[@]}" -gt 0 && -f package.json ]]; then
     fi
   fi
 fi
+# @endlang

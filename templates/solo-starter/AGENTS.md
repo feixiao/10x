@@ -3,21 +3,45 @@
 Single source of truth for all coding agents (OMP, Claude Code, Codex, Cursor, OpenCode, Aider).
 
 ## Commands (run narrowest scope first)
+<!-- @lang:go -->
 - Go unit + race: `go test -race -count=1 -run <TestRegex> ./<pkg>`
 - Go lint: `golangci-lint run ./<pkg>/...`
+<!-- @endlang -->
+<!-- @lang:cpp -->
 - C++ incremental build (ASan preset): `cmake --build build-asan --target <target> -j`
 - C++ single test: `./build-asan/tests/<bin> --gtest_filter='<Suite.Case>'`
-- Python lint/type/test: `ruff check . && pyright && pytest -q <test_file.py>`
-- Frontend type/lint/test: `npx tsc --noEmit` / `npm run lint` / `npm test`
+<!-- @endlang -->
+<!-- @lang:rust -->
+- Rust clippy & test: `cargo clippy --all-targets -- -D warnings && cargo test`
+<!-- @endlang -->
+<!-- @lang:python -->
+- Python lint & format: `ruff check . && ruff format --check .`
+- Python typecheck: `pyright` (or `mypy`)
+- Python targeted test: `pytest -q <path/to/test_file.py>`
+<!-- @endlang -->
+<!-- @lang:frontend -->
+- Frontend typecheck: `npx tsc --noEmit`
+- Frontend lint & test: `npm run lint` / `npm test` (prefer single-file vitest/jest)
+<!-- @endlang -->
 - Changed-scope verification: `./scripts/verify-changed.sh`
 
 ## Architecture & Invariants
-- Preserve ownership, concurrency, and error semantics:
-  - C/C++: prefer RAII; explicitly trace refcounts/free paths for raw handles (e.g. `AVFrame`/`AVPacket`, C callbacks, CGO boundaries) and avoid per-packet heap allocations on hot paths.
-  - Go: every spawned goroutine must have an explicit exit path (`context.Context` or channel close), race-free state access, and no blocking IO while holding locks.
-  - Python: annotate public APIs; no bare `except:`, silent fallback defaults, or mutable default args; close resources/sessions (`with`/`async with`) and propagate `asyncio.CancelledError`.
-  - Frontend (TS/JS): keep strict types (no `as any` / `@ts-ignore` without inline justification); clean up effects/listeners/timers and guard async races (`AbortController`/stale checks); derive state instead of syncing via effects.
-- Exported symbol, API/schema, or C-ABI change: find all callers via LSP/AST first and migrate callers + assertions in the same edit.
+<!-- @lang:go -->
+- Go: every spawned goroutine must have an explicit exit path (`context.Context` or channel close), race-free state access, and no blocking IO while holding locks.
+<!-- @endlang -->
+<!-- @lang:cpp -->
+- C/C++: prefer RAII; explicitly trace refcounts/free paths for raw handles (e.g. `AVFrame`/`AVPacket`, C callbacks, CGO boundaries) and avoid per-packet heap allocations on hot paths.
+<!-- @endlang -->
+<!-- @lang:rust -->
+- Rust: propagate errors explicitly (no `.unwrap()`/`.expect()` in production paths without proven invariant) and never block inside async executors.
+<!-- @endlang -->
+<!-- @lang:python -->
+- Python: annotate public APIs; never use bare `except:`, silent fallback defaults, or mutable default args; always close resources/sessions (`with`/`async with`) and propagate `asyncio.CancelledError`.
+<!-- @endlang -->
+<!-- @lang:frontend -->
+- Frontend (TS/JS): preserve strict types (no `as any` / `@ts-ignore` without inline justification); clean up effects/listeners/timers and guard async races (`AbortController`/stale checks); derive state instead of syncing via effects.
+<!-- @endlang -->
+- Exported symbol, API/schema, or ABI change: find all callers via LSP/AST first and migrate callers + assertions in the same edit.
 - Never swallow errors silently or weaken tests to pass; keep edits strictly scoped to the task.
 
 ## Verification Gate

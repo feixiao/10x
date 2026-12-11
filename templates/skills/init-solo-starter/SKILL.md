@@ -8,16 +8,17 @@ Initialize the current repository with the `10x/templates/solo-starter` engineer
 
 ## Steps
 1. **Inspect target repo**:
-   - Check root manifests (`go.mod`, `CMakeLists.txt`, `CMakePresets.json`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Makefile`) and existing build dirs (`build*`).
+   - Check root and direct subdirectory manifests (`go.mod`, `CMakeLists.txt`, `CMakePresets.json`, `BUILD.gn`, `Cargo.toml`, `pyproject.toml`, `requirements.txt`, `package.json`, `tsconfig.json`) and existing build dirs (`build*`).
    - Check if `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.agents/`, or `.githooks/` already exist; do NOT blindly overwrite existing customized files—merge or ask if conflicts exist.
-2. **Copy scaffold**:
-   - Copy `/Users/fx/wk/github/10x/templates/solo-starter/.` into the target repository root.
-3. **Enable hooks & symlinks**:
-   - Run `./scripts/init-hooks.sh` in the target repository root.
-4. **Tailor to repo**:
-   - Update `AGENTS.md` `## Commands` and `## Architecture & Invariants` to match the repo's actual stack (Go / C++ / Rust / Python / Frontend TS/JS/React/Vue) and remove irrelevant language entries.
+2. **Install & trim scaffold by language**:
+   - Prefer running the bundled script in this skill's directory (`assets/scripts/bootstrap-starter.sh` next to this `SKILL.md`; works offline, auto-detects languages by default, or pass `--lang=go,cpp,rust,python,frontend` to select explicitly):
+     `bash "<skill-dir>/assets/scripts/bootstrap-starter.sh" [--lang=<langs>]`
+   - If the bundled `assets/` directory is absent, fall back to the remote bootstrap script:
+     `curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- [--lang=<langs>]`
+   - This copies `templates/solo-starter`, trims `AGENTS.md`, `scripts/post-edit-check.sh`, `scripts/verify-changed.sh`, and `.agents/skills/*/SKILL.md` to the target languages, and runs `./scripts/init-hooks.sh`.
+3. **Tailor repo specifics**:
    - If the C++ build directory is not `build-asan`, update `build-asan` in `AGENTS.md`, `scripts/post-edit-check.sh`, and `scripts/verify-changed.sh`.
    - Optionally add 1–2 existing representative files in `AGENTS.md` as reference implementations.
-5. **Verify**:
+4. **Verify**:
    - Confirm `git config core.hooksPath` is `.githooks` and `.claude/skills` resolves to `.agents/skills`.
-   - Report the added/updated files and active verification commands.
+   - Report the active languages, added/updated files, and active verification commands.

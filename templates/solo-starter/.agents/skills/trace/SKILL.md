@@ -12,8 +12,22 @@ Trace the target strictly in read-only mode before proposing any edit.
 3. Record only verified code facts with exact `path:line` anchors. Mark anything inferred as `[INFERENCE]`.
 
 ## Required Output
-- **Call chain**: compact numbered flow with `file:line` and key structs/interfaces.
-- **State & concurrency/async**: which goroutine/thread/event-loop/store owns each state, locks held, channel/queue/async boundaries, and shutdown/cancel/unmount paths.
-- **Ownership & lifetime**: allocation/acquire site, transfer/refcount point, and release/close/cleanup site (C/C++ handles, Python context managers, Frontend listeners/timers).
-- **Blast radius**: callers, config/wire contracts, and existing tests covering this path.
-- **Unknowns**: external callbacks, build flags, or runtime states not visible statically.
+- **Call chain**: compact numbered flow with `file:line` and key types/interfaces.
+- **State & concurrency**: owning execution context, locks/synchronization boundaries, and shutdown/cancel/cleanup paths.
+<!-- @lang:go -->
+  - Go: goroutine ownership, `context.Context` cancellation, channel close responsibility, and lock-vs-IO boundaries.
+<!-- @endlang -->
+<!-- @lang:cpp -->
+  - C/C++: thread affinity, mutex/atomic ordering, and raw handle ownership/refcount (`AVFrame`/`AVPacket`, C callbacks, CGO boundaries).
+<!-- @endlang -->
+<!-- @lang:rust -->
+  - Rust: ownership/borrowing across threads (`Send`/`Sync`), async task cancellation, and blocking-in-async boundaries.
+<!-- @endlang -->
+<!-- @lang:python -->
+  - Python: resource/session lifetime (`with`/`async with`), event-loop task cancellation (`asyncio.CancelledError`), and shared mutable state.
+<!-- @endlang -->
+<!-- @lang:frontend -->
+  - Frontend: component/store state ownership, effect/listener/timer cleanup, unmount paths, and async race guards (`AbortController`).
+<!-- @endlang -->
+- **Blast radius**: callers, config/API/wire contracts, and existing tests covering this path.
+- **Unknowns**: external callbacks, build/feature flags, or runtime states not visible statically.

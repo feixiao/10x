@@ -18,6 +18,7 @@ if [[ -z "$FILE" ]] && ! [[ -t 0 ]]; then
 fi
 [[ -n "$FILE" && -f "$FILE" ]] || exit 0
 
+# @lang:frontend
 find_node_bin() {
   local bin="$1"
   if [[ -x "./node_modules/.bin/$bin" ]]; then
@@ -26,8 +27,10 @@ find_node_bin() {
     command -v "$bin"
   fi
 }
+# @endlang
 
 case "$FILE" in
+# @lang:go
   *.go)
     if command -v gofmt >/dev/null 2>&1; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
@@ -44,6 +47,8 @@ case "$FILE" in
     [[ "$pkg_dir" == /* || "$pkg_dir" == .* ]] || pkg_dir="./$pkg_dir"
     go vet "$pkg_dir"
     ;;
+# @endlang
+# @lang:cpp
   *.c|*.cc|*.cpp|*.cxx|*.h|*.hpp)
     if command -v clang-format >/dev/null 2>&1; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
@@ -59,6 +64,8 @@ case "$FILE" in
       fi
     done
     ;;
+# @endlang
+# @lang:rust
   *.rs)
     if command -v rustfmt >/dev/null 2>&1; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
@@ -68,6 +75,8 @@ case "$FILE" in
       fi
     fi
     ;;
+# @endlang
+# @lang:python
   *.py)
     if command -v ruff >/dev/null 2>&1; then
       if [[ "$CHECK_ONLY" -eq 1 ]]; then
@@ -78,6 +87,8 @@ case "$FILE" in
       ruff check "$FILE"
     fi
     ;;
+# @endlang
+# @lang:frontend
   *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.vue|*.svelte|*.css|*.scss)
     BIOME="$(find_node_bin biome || true)"
     PRETTIER="$(find_node_bin prettier || true)"
@@ -105,4 +116,5 @@ case "$FILE" in
       esac
     fi
     ;;
+# @endlang
 esac

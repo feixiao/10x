@@ -23,22 +23,27 @@
 
 ## ⚡ 10 秒接入任意项目
 
-在目标项目根目录执行一行命令（免 clone，自动探测 **Go / C++(CMake/GN) / Rust / Python / 前端(TS/JS)** 并裁剪 `AGENTS.md` 命令与不变量，已存在文件默认跳过不覆盖）：
+在目标项目根目录执行一行命令（免 clone，自动探测根目录及一级子目录的 **Go / C++(CMake/GN) / Rust / Python / 前端(TS/JS)**，**按语言裁剪 `AGENTS.md`、检查脚本与 3 个本地 Skills**，已存在文件默认跳过不覆盖）：
 
 ```bash
+# 自动探测项目语言并裁剪安装
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
+
+# 或显式指定语言（支持单语言或逗号组合：go / cpp / rust / python / frontend / all）
+curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go
+curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go,cpp
 ```
-- **强制覆盖已有模板文件**：末尾加 `-s -- --force`
+- **强制覆盖并重新按语言裁剪已有模板文件**：追加 `--force`（例如 `bash -s -- --lang=python --force`）
 - **新机器一键初始化个人全局 Skills**（安装 `/init-solo-starter` + 精选 4 个社区优质 Skill 到 `~/.agents/skills`，并自动设为按需 `/skill` 调用，不劫持日常小改动、不污染业务项目）：
   ```bash
   curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill
   ```
-  - 前端开发可追加 `--with-frontend` 一并安装 `/ui-ux-pro-max`；离线/仅装底座加 `--no-community`。
+  - 前端开发可追加 `--lang=frontend`（或 `--with-frontend`）一并安装 `/ui-ux-pro-max`；离线/仅装底座加 `--no-community`。
 
-注入后目标项目获得：
+注入后目标项目获得（仅包含当前项目语言规则与门禁，零无关语言噪音）：
 - **唯一规则源**：`AGENTS.md`（附带 `CLAUDE.md`、`.cursor/rules/00-agents.mdc` 薄适配层）
-- **三个按需 Skills**：`.agents/skills/`（`trace` / `spec-change` / `verify-diff`，并软链到 `.claude/skills`）
-- **两层本地门禁**：`scripts/post-edit-check.sh`、`scripts/verify-changed.sh` 与 `.githooks/pre-commit`（通过 `git config core.hooksPath .githooks` 自动生效）
+- **三个按需 Skills**：`.agents/skills/`（`trace` / `spec-change` / `verify-diff`，按语言裁剪，并软链到 `.claude/skills`）
+- **两层本地门禁**：`scripts/post-edit-check.sh`、`scripts/verify-changed.sh`（按语言裁剪）与 `.githooks/pre-commit`（通过 `git config core.hooksPath .githooks` 自动生效）
 
 ---
 
