@@ -381,3 +381,34 @@ if [[ "${#AND_ARR[@]}" -gt 0 ]]; then
   fi
 fi
 # @endlang
+
+# 项目级自定义架构守卫扩展点（三振晋升出来的确定性硬约束落脚点）
+run_arch_guard() {
+  local guard="$1"
+  echo "==> $guard"
+  if [[ "$STAGED_MODE" -eq 1 ]]; then
+    if [[ -x "$guard" ]]; then
+      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$CHANGED" "$guard" --staged
+    else
+      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$CHANGED" bash "$guard" --staged
+    fi
+  else
+    if [[ -x "$guard" ]]; then
+      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$CHANGED" "$guard"
+    else
+      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$CHANGED" bash "$guard"
+    fi
+  fi
+}
+
+if [[ -f "./scripts/arch-guards.sh" ]]; then
+  run_arch_guard "./scripts/arch-guards.sh"
+fi
+if [[ -d "./scripts/arch-guards.d" ]]; then
+  while IFS= read -r guard; do
+    [[ -n "$guard" ]] || continue
+    if [[ -x "$guard" || "$guard" == *.sh ]]; then
+      run_arch_guard "$guard"
+    fi
+  done < <(find ./scripts/arch-guards.d -maxdepth 1 -type f ! -name '.*' ! -name '*.md' | sort)
+fi

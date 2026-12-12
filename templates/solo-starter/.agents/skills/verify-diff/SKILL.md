@@ -8,7 +8,12 @@ Run deterministic verification on the current diff, then audit the diff skeptica
 ## Steps
 1. Inspect `git status -s` and `git diff` to list every modified file and changed behavior.
 2. Run `./scripts/verify-changed.sh` (or the narrowest command covering the changed code + callers) plus any edge-case repro named in the task.
-3. Audit the diff against this checklist:
+3. **Bugfix revert-to-red check (anti-fake-green)**: if the diff fixes a bug and adds/updates a regression test:
+   - Temporarily revert only the production fix file(s) (e.g. `git stash push -m "verify-red" -- <prod_files>`, or verify in a clean temp worktree if mixed hunks exist) while keeping the new/updated test.
+   - Run the targeted regression test and confirm an explicit **FAIL** for the expected root cause.
+   - Restore the production fix (`git stash pop`) and re-run to confirm **PASS**. Do not sign off a bugfix on green-only evidence.
+4. Audit the diff against this checklist:
+   - **Gate & threshold tampering (P0)**: unauthorized edits or deletions in `.githooks/*`, `scripts/verify-changed.sh`, `scripts/post-edit-check.sh`, `scripts/arch-guards*`, `.claude/settings.json`, `AGENTS.md`, linter/typecheck configs (`tsconfig.json`, `.golangci.*`, `ruff.toml`, `pyproject.toml`, `package.json` scripts), or raised size/timeout/lint thresholds justified by convenience comments.
    - **Fake-green & escapes**: weakened assertions, skipped tests, swallowed errors, lint/type suppressions without justification, or mocks hiding real behavior.
 <!-- @lang:go -->
      - Go: `t.Skip`, `_ = err`, `//nolint`, unclosed `resp.Body`/defer/unlock on early return, goroutine leaks, or slice aliasing races.

@@ -8,7 +8,7 @@
 
 ## 🎯 怎么提效？怎么保证质量？
 
-核心思路只有一句话：**别每次靠写很长的提示词管 AI，而是用「一份规则 + 三个指令 + 自动检查脚本」，把怎么写和怎么验收固定下来。**
+核心思路只有一句话：**别每次靠写很长的提示词管 AI，而是用「一份规则 + 四个按需指令 + 本地硬门禁」，把怎么写、怎么验收和踩坑怎么沉淀固定下来。**
 
 ### 怎么提效（少重复、少返工）
 1. **配一次，所有 AI 工具通用**：一条命令自动识别项目语言，生成一份 `AGENTS.md`（同步适配 OMP / Claude Code / Cursor / Codex / Aider），不用每次开新对话重复讲规范。
@@ -17,13 +17,14 @@
 ### 怎么保证质量（不乱改、不糊弄）
 1. **动笔前先对齐**：不熟的模块先 `/trace` 查清调用链；大改动先 `/spec-change` 确认范围和边界，避免写完几百行才发现方向错了。
 2. **机器自动拦错**：改完文件自动跑格式与静态检查；`git commit` 前由 `.githooks/pre-commit` 强跑类型检查、竞态/内存检查和单测，过不了不让提交。
-3. **专门查 AI 偷懒造假**：提交前用 `/verify-diff` 审 Diff，重点抓偷删测试断言、吞掉报错、用 `as any`/`# type: ignore` 绕过检查，或顺手乱改无关代码。
+3. **防门禁篡改与反“假绿”**：`.githooks/pre-commit` 默认阻断未经人工放行（`ALLOW_GATE_EDIT=1`）修改门禁/规则/Linter 配置，`.claude/settings.json` 拦截 `--no-verify` 与凭据读取；`/verify-diff` 核查门禁篡改并要求 Bugfix 回退验红。
+4. **双环进化不膨胀**：返工后或每周手动跑 `/retro`，把真实踩坑连同 Commit/复现锚点记入 `LESSONS.md`，跨 3 天复发再晋升进 `scripts/arch-guards.sh` 或 `AGENTS.md`，同时清理过期规则。
 
 ---
 
 ## ⚡ 10 秒接入任意项目
 
-在目标项目根目录执行一行命令（免 clone，自动探测根目录及一级子目录的 **Go / C++(CMake/GN) / Rust / Python / 前端(TS) / Android(Kotlin/Java)**，**按语言裁剪 `AGENTS.md`、检查脚本与 3 个本地 Skills**，已存在文件默认跳过不覆盖）：
+在目标项目根目录执行一行命令（免 clone，自动探测根目录及一级子目录的 **Go / C++(CMake/GN) / Rust / Python / 前端(TS) / Android(Kotlin/Java)**，**按语言裁剪 `AGENTS.md`、检查脚本与 4 个本地 Skills**，已存在文件默认跳过不覆盖）：
 
 ```bash
 # 自动探测项目语言并裁剪安装
@@ -42,8 +43,8 @@ curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-
 
 注入后目标项目获得（仅包含当前项目语言规则与门禁，零无关语言噪音）：
 - **唯一规则源**：`AGENTS.md`（附带 `CLAUDE.md`、`.cursor/rules/00-agents.mdc` 薄适配层）
-- **三个按需 Skills**：`.agents/skills/`（`trace` / `spec-change` / `verify-diff`，按语言裁剪，并软链到 `.claude/skills`）
-- **两层本地门禁**：`scripts/post-edit-check.sh`、`scripts/verify-changed.sh`（按语言裁剪）与 `.githooks/pre-commit`（通过 `git config core.hooksPath .githooks` 自动生效）
+- **四个按需 Skills**：`.agents/skills/`（`trace` / `spec-change` / `verify-diff` / `retro`，按语言裁剪，并软链到 `.claude/skills`）
+- **两层本地门禁 + 架构守卫插槽**：`scripts/post-edit-check.sh`、`scripts/verify-changed.sh`（按语言裁剪，自动执行可选的 `scripts/arch-guards.sh` / `scripts/arch-guards.d/*.sh`）与 `.githooks/pre-commit`（内置防门禁篡改保护，通过 `git config core.hooksPath .githooks` 自动生效）
 
 ---
 
@@ -61,13 +62,14 @@ flowchart LR
 | **1. 摸清调用链** | `/trace` | 只读追踪调用链、锁/并发归属与资源生命周期，不乱猜直接改 | [`trace/SKILL.md`](./templates/solo-starter/.agents/skills/trace/SKILL.md) |
 | **2. 先定契约** | `/spec-change` | 跨文件、状态机或协议改动前，先确认接口契约、不变量与非目标 | [`spec-change/SKILL.md`](./templates/solo-starter/.agents/skills/spec-change/SKILL.md) |
 | **3. 编码快检** | 编辑后自动触发（Hook / 手动） | 毫秒级单文件格式化与快检（`gofmt`、`clang-format`、`rustfmt`、`ruff`、`biome`/`prettier`/`eslint`、`ktlint`/`ktfmt`/`google-java-format`） | [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) |
-| **4. 验收提交** | `/verify-diff` + `git commit` | 反作弊审 Diff（查自证测试/吞错/类型逃逸/越界）+ 增量验证（`go vet`/`go test -race`、CMake ASan/TSan + `clang-tidy`、GN/Ninja、`cargo clippy/test -p`、`ruff`/`pyright`/`pytest`、`tsc --noEmit`/`biome`/`eslint`/`vitest`/`jest`、`./gradlew :<module>:testDebugUnitTest` 及全量 `lintDebug`，`pre-commit` 默认跳过慢速 `lintDebug`，可设 `VERIFY_ANDROID_LINT=1` 开启） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
+| **4. 验收提交** | `/verify-diff` + `git commit` | 反门禁篡改与 Bugfix 回退验红 + 增量验证 + 可选 `scripts/arch-guards.sh` 自定义架构守卫（`pre-commit` 默认阻断未经 `ALLOW_GATE_EDIT=1` 的门禁/规则篡改，Android 跳过慢速 `lintDebug`，可设 `VERIFY_ANDROID_LINT=1` 开启） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
+| **5. 慢环复盘（按需）** | `/retro` | 扫描近期返工/逃逸缺陷记入 `LESSONS.md`（绑定 Commit/复现锚点），跨 3 天复发建议晋升至 `arch-guards` / `AGENTS.md`，并定期清理过期规则 | [`retro/SKILL.md`](./templates/solo-starter/.agents/skills/retro/SKILL.md) |
 
 ---
 
 ## 🤝 个人全局精选 Skills（按需调用，不污染项目）
 
-项目内只保留 3 个超轻量、绑定本地门禁的底座 Skill（`/trace`、`/spec-change`、`/verify-diff`）；以下社区优质 Skill 通过 `--install-skill` 统一安装到个人全局 `~/.agents/skills`，并自动注入 `disable-model-invocation: true`（**只在你手动输入 `/<skill>` 时触发，绝不劫持日常小改动**）：
+项目内只保留 4 个超轻量、绑定本地门禁的底座 Skill（`/trace`、`/spec-change`、`/verify-diff`、`/retro`）；以下社区优质 Skill 通过 `--install-skill` 统一安装到个人全局 `~/.agents/skills`，并自动注入 `disable-model-invocation: true`（**只在你手动输入 `/<skill>` 时触发，绝不劫持日常小改动**）：
 
 | 场景 | 精选 Skill（上游来源） | 与项目底座的分工 | 安装方式 |
 | :--- | :--- | :--- | :--- |

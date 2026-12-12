@@ -53,10 +53,12 @@ Single source of truth for all coding agents (OMP, Claude Code, Codex, Cursor, O
 
 ## Verification Gate
 - Run checks only after edits settle; paste the actual command and exit result when reporting pass.
-- Bug fixes start with a red reproduction (minimal test or repro command) before editing production code.
+- Bug fixes require red-to-green evidence (regression test observed failing on pre-fix code, then passing after fix).
+- Never bypass hooks (`--no-verify`) or weaken gate/linter/threshold configs to pass; project-specific guards go in `scripts/arch-guards.sh` (or `scripts/arch-guards.d/`), invoked automatically by `./scripts/verify-changed.sh`.
 - Before finishing, run `./scripts/verify-changed.sh` (or the narrowest test covering the change + callers).
 
 ## On-Demand Workflows (`.agents/skills/`)
 - Unfamiliar module or call path: follow `.agents/skills/trace/SKILL.md` (`/trace`).
 - Multi-file / stateful / protocol change: follow `.agents/skills/spec-change/SKILL.md` (`/spec-change`) before editing.
-- Pre-commit diff & fake-green audit: follow `.agents/skills/verify-diff/SKILL.md` (`/verify-diff`).
+- Pre-commit diff, gate-tampering & fake-green audit: follow `.agents/skills/verify-diff/SKILL.md` (`/verify-diff`).
+- Post-rework / weekly lesson harvest (`LESSONS.md`), 3-strike promotion & rule GC: follow `.agents/skills/retro/SKILL.md` (`/retro`).

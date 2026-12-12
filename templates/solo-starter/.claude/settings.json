@@ -1,4 +1,16 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/id_rsa*)",
+      "Read(**/id_ed25519*)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
@@ -17,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.command // \"\"' | grep -Eq '(^|[;&|]\\s*)(rm\\s+-rf\\s+/|git\\s+push\\s+--force|git\\s+reset\\s+--hard)' && { echo 'Blocked destructive command; ask user first.' >&2; exit 2; } || exit 0"
+            "command": "jq -r '.tool_input.command // \"\"' | grep -Eq '(^|[;&|][[:space:]]*)(rm[[:space:]]+-rf[[:space:]]+/|git[[:space:]]+push[[:space:]]+--force|git[[:space:]]+reset[[:space:]]+--hard)|git[[:space:]]+commit([[:space:]]+-[a-zA-Z]*n([[:space:]]|$)|[[:space:]].*--no-verify)|git[[:space:]].*core\\.hooksPath|ALLOW_GATE_EDIT=' && { echo 'Blocked destructive or gate-bypass command; ask user first.' >&2; exit 2; } || exit 0"
           }
         ]
       }

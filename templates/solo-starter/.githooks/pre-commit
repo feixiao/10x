@@ -5,6 +5,41 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
+is_protected_gate_file() {
+  case "$1" in
+    .githooks/*|.claude/settings.json|AGENTS.md|CLAUDE.md|.cursor/rules/*|\
+    scripts/verify-changed.sh|scripts/post-edit-check.sh|scripts/arch-guards.sh|scripts/arch-guards.d/*|\
+    .golangci.yml|.golangci.yaml|ruff.toml|.ruff.toml|pyrightconfig.json|mypy.ini|.mypy.ini|\
+    tsconfig.json|*/tsconfig.json|biome.json|biome.jsonc|eslint.config.*|.eslintrc*|detekt.yml)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+# 防门禁篡改：修改或删除受保护门禁/规则/静态检查配置时默认阻断（首次新增 A 放行，避免初始化误拦）
+if [[ "${ALLOW_GATE_EDIT:-0}" != "1" ]]; then
+  GATE_TOUCHED=()
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    if is_protected_gate_file "$f"; then
+      GATE_TOUCHED+=("$f")
+    fi
+  done < <(git diff --cached --name-only --diff-filter=MD --no-renames)
+
+  if [[ "${#GATE_TOUCHED[@]}" -gt 0 ]]; then
+    echo "[gate-guard] Blocked commit modifying/deleting protected gate or rule files:" >&2
+    for f in "${GATE_TOUCHED[@]}"; do
+      echo "  - $f" >&2
+    done
+    echo "Agents must NOT weaken gates/rules to pass checks." >&2
+    echo "If intentional (human-reviewed), re-run: ALLOW_GATE_EDIT=1 git commit ..." >&2
+    exit 1
+  fi
+fi
+
 STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
 [[ -n "$STAGED" ]] || exit 0
 

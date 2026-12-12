@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Tests for per-language solo-starter installation via scripts/bootstrap-starter.sh."""
 
+import json
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -14,6 +16,7 @@ TEMPLATE_SCRIPTS = [
     REPO_ROOT / "templates" / "solo-starter" / "scripts" / "post-edit-check.sh",
     REPO_ROOT / "templates" / "solo-starter" / "scripts" / "verify-changed.sh",
     REPO_ROOT / "templates" / "solo-starter" / "scripts" / "init-hooks.sh",
+    REPO_ROOT / "templates" / "solo-starter" / ".githooks" / "pre-commit",
 ]
 
 
@@ -42,6 +45,7 @@ def assert_no_markers(tc: unittest.TestCase, repo: Path) -> None:
         ".agents/skills/trace/SKILL.md",
         ".agents/skills/spec-change/SKILL.md",
         ".agents/skills/verify-diff/SKILL.md",
+        ".agents/skills/retro/SKILL.md",
     ]:
         content = read_text(repo / rel)
         tc.assertNotIn("@lang:", content, f"Leftover @lang marker in {rel}")
@@ -446,6 +450,217 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
             self.assertIn("npx tsc --noEmit", agents)
             self.assertIn("Android (Kotlin/Java)", agents)
             self.assertNotIn("go test -race", agents)
+
+    def test_pre_commit_gate_tampering_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
+
+            res = run_bootstrap(repo, "--lang=python")
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            (repo / "README.txt").write_text("hello\n", encoding="utf-8")
+            (repo / "ruff.toml").write_text("line-length = 100\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+
+            # Initial commit (status A) must succeed without ALLOW_GATE_EDIT
+            c1 = subprocess.run(
+                ["git", "commit", "-m", "chore: initial scaffold"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(c1.returncode, 0, c1.stderr + c1.stdout)
+
+            # Normal non-gate file edit commits cleanly
+            (repo / "README.txt").write_text("hello world\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README.txt"], cwd=repo, check=True)
+            c2 = subprocess.run(
+                ["git", "commit", "-m", "docs: update readme"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(c2.returncode, 0, c2.stderr + c2.stdout)
+
+            # Modifying AGENTS.md is blocked unless ALLOW_GATE_EDIT=1
+            (repo / "AGENTS.md").write_text(read_text(repo / "AGENTS.md") + "\n# tamper\n", encoding="utf-8")
+            subprocess.run(["git", "add", "AGENTS.md"], cwd=repo, check=True)
+            blocked = subprocess.run(
+                ["git", "commit", "-m", "chore: tamper agents"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertIn("[gate-guard]", blocked.stderr)
+            self.assertIn("AGENTS.md", blocked.stderr)
+
+            allowed = subprocess.run(
+                ["git", "commit", "-m", "chore: intentional rule update"],
+                cwd=repo,
+                env={**os.environ, "ALLOW_GATE_EDIT": "1"},
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(allowed.returncode, 0, allowed.stderr + allowed.stdout)
+
+            # Modifying linter config (ruff.toml) is blocked
+            (repo / "ruff.toml").write_text("line-length = 999\n", encoding="utf-8")
+            subprocess.run(["git", "add", "ruff.toml"], cwd=repo, check=True)
+            blocked_lint = subprocess.run(
+                ["git", "commit", "-m", "chore: weaken ruff"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertNotEqual(blocked_lint.returncode, 0)
+            self.assertIn("ruff.toml", blocked_lint.stderr)
+            subprocess.run(["git", "checkout", "--", "ruff.toml"], cwd=repo, check=True)
+            subprocess.run(["git", "reset", "-q", "HEAD", "ruff.toml"], cwd=repo, check=True)
+
+            # Pure deletion of a gate script (status D only) is also blocked
+            subprocess.run(["git", "rm", "-q", "scripts/post-edit-check.sh"], cwd=repo, check=True)
+            blocked_del = subprocess.run(
+                ["git", "commit", "-m", "chore: delete post-edit hook"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertNotEqual(blocked_del.returncode, 0)
+            self.assertIn("[gate-guard]", blocked_del.stderr)
+            self.assertIn("scripts/post-edit-check.sh", blocked_del.stderr)
+
+    def test_claude_settings_blocks_bypass_and_secrets(self) -> None:
+        settings_path = REPO_ROOT / "templates" / "solo-starter" / ".claude" / "settings.json"
+        data = json.loads(read_text(settings_path))
+
+        deny = data.get("permissions", {}).get("deny", [])
+        for expected in ["Read(.env)", "Read(.env.*)", "Read(**/*.pem)", "Read(**/*.key)"]:
+            self.assertIn(expected, deny)
+
+        pre_hooks = data["hooks"]["PreToolUse"]
+        bash_cmd = next(
+            h["hooks"][0]["command"] for h in pre_hooks if h.get("matcher") == "Bash"
+        )
+        if not shutil.which("jq"):
+            self.skipTest("jq not available in PATH")
+
+        blocked_cmds = [
+            'git commit --no-verify -m "skip"',
+            'git commit -n -m "skip"',
+            'git commit -an -m "skip"',
+            "git config core.hooksPath /dev/null",
+            'git -c core.hooksPath=/tmp commit -m "x"',
+            'ALLOW_GATE_EDIT=1 git commit -m "sneak"',
+            "git push --force origin main",
+            "git reset --hard HEAD~1",
+            "rm -rf /",
+        ]
+        for cmd in blocked_cmds:
+            payload = json.dumps({"tool_input": {"command": cmd}})
+            res = subprocess.run(
+                ["bash", "-c", bash_cmd],
+                input=payload,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(res.returncode, 2, f"Expected block (exit 2) for: {cmd}")
+
+        allowed_cmds = [
+            'git commit -m "fix: handle -n flag safely"',
+            "git status",
+            "pytest -q tests/",
+            "./scripts/verify-changed.sh",
+        ]
+        for cmd in allowed_cmds:
+            payload = json.dumps({"tool_input": {"command": cmd}})
+            res = subprocess.run(
+                ["bash", "-c", bash_cmd],
+                input=payload,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(res.returncode, 0, f"Unexpected block for: {cmd}: {res.stderr}")
+
+    def test_verify_changed_runs_arch_guards_extensions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            res = run_bootstrap(repo, "--lang=python")
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            (repo / "notes.txt").write_text("hi\n", encoding="utf-8")
+            subprocess.run(["git", "add", "notes.txt"], cwd=repo, check=True)
+
+            # Without arch-guards, runs cleanly
+            clean = subprocess.run(
+                ["bash", "./scripts/verify-changed.sh", "--staged"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(clean.returncode, 0, clean.stderr)
+
+            # With scripts/arch-guards.sh (non-executable .sh), executes with env + --staged
+            log_file = repo / "arch.log"
+            (repo / "scripts" / "arch-guards.sh").write_text(
+                f'printf "staged=%s args=%s files=%s\\n" "$VERIFY_STAGED_MODE" "$*" "$VERIFY_CHANGED_FILES" >> "{log_file}"\n',
+                encoding="utf-8",
+            )
+            r1 = subprocess.run(
+                ["bash", "./scripts/verify-changed.sh", "--staged"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(r1.returncode, 0, r1.stderr)
+            log_text = read_text(log_file)
+            self.assertIn("staged=1 args=--staged", log_text)
+            self.assertIn("notes.txt", log_text)
+
+            # With scripts/arch-guards.d/*, runs sorted guards, ignores README.md, propagates failure
+            guards_d = repo / "scripts" / "arch-guards.d"
+            guards_d.mkdir()
+            (guards_d / "README.md").write_text("exit 99\n", encoding="utf-8")
+            (guards_d / "01-pass.sh").write_text(
+                f'printf "guard01\\n" >> "{log_file}"\n', encoding="utf-8"
+            )
+            (guards_d / "02-fail.sh").write_text(
+                'echo "arch violation" >&2\nexit 1\n', encoding="utf-8"
+            )
+            r2 = subprocess.run(
+                ["bash", "./scripts/verify-changed.sh", "--staged"],
+                cwd=repo,
+                text=True,
+                capture_output=True,
+            )
+            self.assertNotEqual(r2.returncode, 0)
+            self.assertIn("arch violation", r2.stderr)
+            self.assertIn("guard01", read_text(log_file))
+
+    def test_retro_and_verify_diff_p0_p1_contracts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            res = run_bootstrap(repo, "--lang=go")
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            retro = read_text(repo / ".agents" / "skills" / "retro" / "SKILL.md")
+            self.assertIn("disable-model-invocation: true", retro)
+            self.assertIn("Seen >= 3x", retro)
+            self.assertIn("LESSONS.md", retro)
+            self.assertIn("scripts/arch-guards.sh", retro)
+            self.assertFalse((repo / "LESSONS.md").exists(), "LESSONS.md should be created lazily by /retro")
+
+            vdiff = read_text(repo / ".agents" / "skills" / "verify-diff" / "SKILL.md")
+            self.assertIn("Bugfix revert-to-red", vdiff)
+            self.assertIn("Gate & threshold tampering", vdiff)
+
+            cursor_rule = read_text(repo / ".cursor" / "rules" / "00-agents.mdc")
+            self.assertIn("retro", cursor_rule)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 ---
 name: init-solo-starter
-description: Initialize a repository with 10x solo-starter rules (AGENTS.md, CLAUDE.md, Cursor adapter), skills (trace, spec-change, verify-diff), and git/editor hooks tailored to the repo's tech stack.
+description: Initialize a repository with 10x solo-starter rules (AGENTS.md, CLAUDE.md, Cursor adapter), skills (trace, spec-change, verify-diff, retro), and git/editor hooks tailored to the repo's tech stack.
 disable-model-invocation: true
 ---
 
