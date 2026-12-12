@@ -662,6 +662,107 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
             cursor_rule = read_text(repo / ".cursor" / "rules" / "00-agents.mdc")
             self.assertIn("retro", cursor_rule)
 
+    def test_install_skill_curated_always_on_and_on_demand_split(self) -> None:
+        import tarfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_home = root / "home"
+            fake_bin = root / "bin"
+            tar_dir = root / "tarballs"
+            fake_home.mkdir()
+            fake_bin.mkdir()
+            tar_dir.mkdir()
+
+            def make_tar(filename: str, top_dir: str, skill_paths: dict[str, str]) -> None:
+                stage = root / "stage" / top_dir
+                for rel, name in skill_paths.items():
+                    d = stage / rel
+                    d.mkdir(parents=True, exist_ok=True)
+                    (d / "SKILL.md").write_text(
+                        f"---\nname: {name}\ndescription: test {name}\n---\n\n# {name}\n",
+                        encoding="utf-8",
+                    )
+                with tarfile.open(tar_dir / filename, "w:gz") as tf:
+                    tf.add(stage, arcname=top_dir)
+
+            make_tar(
+                "karpathy.tar.gz",
+                "andrej-karpathy-skills-main",
+                {"skills/karpathy-guidelines": "karpathy-guidelines"},
+            )
+            make_tar(
+                "mattpocock.tar.gz",
+                "skills-main",
+                {
+                    "skills/engineering/diagnosing-bugs": "diagnosing-bugs",
+                    "skills/engineering/code-review": "code-review",
+                    "skills/engineering/tdd": "tdd",
+                    "skills/engineering/codebase-design": "codebase-design",
+                },
+            )
+            make_tar(
+                "planning.tar.gz",
+                "planning-with-files-master",
+                {"skills/planning-with-files": "planning-with-files"},
+            )
+            make_tar(
+                "uiux.tar.gz",
+                "ui-ux-pro-max-skill-main",
+                {".claude/skills/ui-ux-pro-max": "ui-ux-pro-max"},
+            )
+
+            fake_curl = fake_bin / "curl"
+            fake_curl.write_text(
+                f"""#!/usr/bin/env bash
+set -euo pipefail
+url="${{@: -1}}"
+case "$url" in
+  *"multica-ai/andrej-karpathy-skills"*) cat "{tar_dir}/karpathy.tar.gz" ;;
+  *"mattpocock/skills"*) cat "{tar_dir}/mattpocock.tar.gz" ;;
+  *"OthmanAdi/planning-with-files"*) cat "{tar_dir}/planning.tar.gz" ;;
+  *"nextlevelbuilder/ui-ux-pro-max-skill"*) cat "{tar_dir}/uiux.tar.gz" ;;
+  *) echo "unexpected url: $url" >&2; exit 1 ;;
+esac
+""",
+                encoding="utf-8",
+            )
+            fake_curl.chmod(0o755)
+
+            env = {
+                **os.environ,
+                "HOME": str(fake_home),
+                "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+            }
+            res = subprocess.run(
+                ["bash", str(BOOTSTRAP), "--install-skill", "--with-frontend"],
+                cwd=fake_home,
+                env=env,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            skills_root = fake_home / ".agents" / "skills"
+            always_on = [
+                "karpathy-guidelines",
+                "diagnosing-bugs",
+                "code-review",
+                "tdd",
+                "codebase-design",
+            ]
+            on_demand = [
+                "init-solo-starter",
+                "planning-with-files",
+                "ui-ux-pro-max",
+            ]
+            for name in always_on:
+                text = read_text(skills_root / name / "SKILL.md")
+                self.assertNotIn("disable-model-invocation: true", text, f"{name} should stay always-on")
+            for name in on_demand:
+                text = read_text(skills_root / name / "SKILL.md")
+                self.assertIn("disable-model-invocation: true", text, f"{name} should be on-demand")
+
 
 if __name__ == "__main__":
     unittest.main()

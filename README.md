@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go,cpp
 ```
 - **强制覆盖并重新按语言裁剪已有模板文件**：追加 `--force`（例如 `bash -s -- --lang=python --force`）
-- **新机器一键初始化个人全局 Skills**（安装 `/init-solo-starter` + 精选 4 个社区优质 Skill 到 `~/.agents/skills`，并自动设为按需 `/skill` 调用，不劫持日常小改动、不污染业务项目）：
+- **新机器一键初始化个人全局 Skills**（安装 5 个常驻核心研发 Skill + 按需 `/init-solo-starter`、`/planning-with-files` 到 `~/.agents/skills`，不污染业务项目）：
   ```bash
   curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill
   ```
@@ -67,17 +67,19 @@ flowchart LR
 
 ---
 
-## 🤝 个人全局精选 Skills（按需调用，不污染项目）
+## 🤝 个人全局精选 Skills（分层触发，不污染项目）
 
-项目内只保留 4 个超轻量、绑定本地门禁的底座 Skill（`/trace`、`/spec-change`、`/verify-diff`、`/retro`）；以下社区优质 Skill 通过 `--install-skill` 统一安装到个人全局 `~/.agents/skills`，并自动注入 `disable-model-invocation: true`（**只在你手动输入 `/<skill>` 时触发，绝不劫持日常小改动**）：
+项目内只保留 4 个超轻量、绑定本地门禁的底座 Skill（`/trace`、`/spec-change`、`/verify-diff`、`/retro`）；以下社区优质 Skill 通过 `--install-skill` 统一安装到个人全局 `~/.agents/skills`：**仅保留 5 个高频核心研发 Skill 常驻自动触发**（总描述 ~1.2KB），其余重型/专项 Skill 自动注入 `disable-model-invocation: true`（手动 `/<skill>` 按需调用，不拖慢路由）：
 
-| 场景 | 精选 Skill（上游来源） | 与项目底座的分工 | 安装方式 |
-| :--- | :--- | :--- | :--- |
-| **疑难 Bug 定位** | `/systematic-debugging`（`obra/superpowers`） | 复杂问题走系统化排查；快速查调用链用 `/trace` | `--install-skill` 默认安装 |
-| **严格 TDD 开发** | `/test-driven-development`（`obra/superpowers`） | 核心逻辑红绿重构；提交前由 `verify-changed.sh` + `/verify-diff` 兜底 | `--install-skill` 默认安装 |
-| **从 0 设计大需求** | `/brainstorming`（`obra/superpowers`） | 大功能先探索方案；日常中等改动用轻量 `/spec-change` | `--install-skill` 默认安装 |
-| **多步长任务规划** | `/planning-with-files`（`OthmanAdi/planning-with-files`） | 长链路任务落盘防失忆 | `--install-skill` 默认安装 |
-| **前端页面与设计** | `/ui-ux-pro-max`（`nextlevelbuilder/ui-ux-pro-max-skill`） | UI 设计体系与交互规范；类型/Lint/单测走前端门禁 | 追加 `--with-frontend` |
+| 场景 | 精选 Skill（上游来源） | 触发方式 | 与项目底座的分工 | 安装方式 |
+| :--- | :--- | :--- | :--- | :--- |
+| **编码防过度设计** | `karpathy-guidelines`（`multica-ai/andrej-karpathy-skills`） | 常驻自动 | 约束最小改动、先对齐假设与可验证目标 | `--install-skill` 默认安装 |
+| **疑难 Bug 定位** | `diagnosing-bugs`（`mattpocock/skills`） | 常驻自动 | 复杂缺陷与性能回退系统排查；快速查调用链用 `/trace` | `--install-skill` 默认安装 |
+| **变更双轴审查** | `code-review`（`mattpocock/skills`） | 常驻自动 | 规范 + 需求双轴审查；提交门禁由 `/verify-diff` 兜底 | `--install-skill` 默认安装 |
+| **严格 TDD 开发** | `tdd`（`mattpocock/skills`） | 常驻自动 | 核心逻辑红绿重构；提交前由 `verify-changed.sh` 兜底 | `--install-skill` 默认安装 |
+| **深模块架构设计** | `codebase-design`（`mattpocock/skills`） | 常驻自动 | 模块边界、深接口与可测性设计；日常改动用 `/spec-change` | `--install-skill` 默认安装 |
+| **多步长任务规划** | `/planning-with-files`（`OthmanAdi/planning-with-files`） | 按需 `/skill` | 长链路任务落盘防失忆 | `--install-skill` 默认安装 |
+| **前端页面与设计** | `/ui-ux-pro-max`（`nextlevelbuilder/ui-ux-pro-max-skill`） | 按需 `/skill` | UI 设计体系与交互规范；类型/Lint/单测走前端门禁 | 追加 `--with-frontend` |
 
 ---
 

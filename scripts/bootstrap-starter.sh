@@ -7,7 +7,7 @@ set -euo pipefail
 #     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash
 #   显式指定语言（单语言或多语言组合，支持 go/cpp/rust/python/frontend/android/all）:
 #     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go,cpp
-#   个人全局初始化（新机器一次，装 /init-solo-starter + 精选社区优质 Skills，默认设为按需调用）:
+#   个人全局初始化（新机器一次，装 5 个常驻核心研发 Skills + 按需 /init-solo-starter、/planning-with-files）:
 #     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill [--lang=frontend|--with-frontend] [--no-community] [--force]
 
 FORCE=0
@@ -221,7 +221,7 @@ install_github_skills() {
       mark_on_demand "$dst_dir/SKILL.md"
       echo "[add]  $dst_name -> $dst_dir (on-demand: /$dst_name)"
     else
-      echo "[add]  $dst_name -> $dst_dir"
+      echo "[add]  $dst_name -> $dst_dir (always-on)"
     fi
   done
 }
@@ -241,10 +241,13 @@ if [[ "$INSTALL_SKILL" -eq 1 ]]; then
   echo "[add]  init-solo-starter -> $SKILL_BASE/init-solo-starter (on-demand: /init-solo-starter, self-contained)"
 
   if [[ "$NO_COMMUNITY" -ne 1 ]]; then
-    install_github_skills "obra/superpowers" "main" "$SKILL_BASE" \
-      "skills/systematic-debugging:systematic-debugging:1" \
-      "skills/test-driven-development:test-driven-development:1" \
-      "skills/brainstorming:brainstorming:1"
+    install_github_skills "multica-ai/andrej-karpathy-skills" "main" "$SKILL_BASE" \
+      "skills/karpathy-guidelines:karpathy-guidelines:0"
+    install_github_skills "mattpocock/skills" "main" "$SKILL_BASE" \
+      "skills/engineering/diagnosing-bugs:diagnosing-bugs:0" \
+      "skills/engineering/code-review:code-review:0" \
+      "skills/engineering/tdd:tdd:0" \
+      "skills/engineering/codebase-design:codebase-design:0"
     install_github_skills "OthmanAdi/planning-with-files" "master" "$SKILL_BASE" \
       "skills/planning-with-files:planning-with-files:1"
     if [[ "$WITH_FRONTEND" -eq 1 ]]; then
@@ -260,8 +263,9 @@ if [[ "$INSTALL_SKILL" -eq 1 ]]; then
   fi
 
   echo ""
-  echo "Global skills ready in $SKILL_BASE (all curated skills set to on-demand /skill invocation)."
-  echo "Use /init-solo-starter in any project, or invoke /systematic-debugging, /test-driven-development, /brainstorming, /planning-with-files as needed."
+  echo "Global skills ready in $SKILL_BASE."
+  echo "Always-on core dev skills: karpathy-guidelines, diagnosing-bugs, code-review, tdd, codebase-design."
+  echo "On-demand (/skill): /init-solo-starter, /planning-with-files (and /ui-ux-pro-max with --with-frontend)."
   exit 0
 fi
 detect_langs() {
