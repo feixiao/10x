@@ -1,6 +1,6 @@
 # Repo Rules
 
-Single source of truth for all coding agents (OMP, Claude Code, Codex, Cursor, OpenCode, Aider).
+Single source of truth for all coding agents (OMP, Claude Code, Codex, Cursor, OpenCode).
 
 ## Commands (run narrowest scope first)
 <!-- @lang:go -->

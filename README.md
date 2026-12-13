@@ -1,6 +1,6 @@
 # 10x：独立开发者 AI-Native 研发工作流
 
-本项目聚焦**独立开发者（Solo Developer）**如何用**工具无关的规则、轻量 Skills 与本地确定性门禁**，在日常编码（OMP / Claude Code / Cursor / Codex / Aider）中把 AI 输出收窄到高确定性闭环。
+本项目聚焦**独立开发者（Solo Developer）**如何用**工具无关的规则、轻量 Skills 与本地确定性门禁**，在日常编码（OMP / Claude Code / Cursor / Codex）中把 AI 输出收窄到高确定性闭环。
 
 > 🏢 团队与企业级安全合规方案（OpenHands 沙盒、PostgreSQL 全量审计、CI 门禁）见独立文档：[ENTERPRISE_README.md](./ENTERPRISE_README.md)。
 
@@ -11,7 +11,7 @@
 核心思路只有一句话：**别每次靠写很长的提示词管 AI，而是用「一份规则 + 四个按需指令 + 本地硬门禁」，把怎么写、怎么验收和踩坑怎么沉淀固定下来。**
 
 ### 怎么提效（少重复、少返工）
-1. **配一次，所有 AI 工具通用**：一条命令自动识别项目语言，生成一份 `AGENTS.md`（同步适配 OMP / Claude Code / Cursor / Codex / Aider），不用每次开新对话重复讲规范。
+1. **配一次，所有 AI 工具通用**：一条命令自动识别项目语言，生成一份 `AGENTS.md`（同步适配 OMP / Claude Code / Cursor / Codex），不用每次开新对话重复讲规范。
 2. **不拖慢上下文，只检改动部分**：工作流指令（Skills）用到时才加载；检查脚本只针对改过的文件跑格式化、类型检查和相关测试，几秒出结果。
 
 ### 怎么保证质量（不乱改、不糊弄）
@@ -97,7 +97,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **多任务 Worktree 并行** | 同时推进多个隔离分支，并切分 `code.diff` / `tests.diff` 防测试作弊 | [`scripts/solo-worktree.sh`](./scripts/solo-worktree.sh) · [`scripts/audit-diffs.sh`](./scripts/audit-diffs.sh) · [Worktree 并行指南](./docs/WORKTREE_WORKFLOW.md) |
 | **Supervisor 状态机 + MCP 矩阵** | 需要无人值守多阶段编排、连续失败 3 次熔断、只读巡检/运维 MCP | [`scripts/supervisor.py`](./scripts/supervisor.py) · [`mcp_servers/`](./mcp_servers/) · [Supervisor 指南（归档）](./docs/archive/SUPERVISOR_GUIDE.md) · [终态蓝图](./ai_native.md) |
-| **本地统一模型网关（LiteLLM）** | 仅在使用 Aider 8:2 混合分流或统一多工具模型入口时部署（OMP / Claude Code / Cursor 直连模型无需此项） | [`configs/litellm.yaml`](./configs/litellm.yaml) · [LiteLLM 网关指南（归档）](./docs/archive/LITELLM_GUIDE.md) |
+| **本地统一模型网关（LiteLLM）** | 仅在使用多工具模型入口时部署（OMP / Claude Code / Cursor 直连模型无需此项） | [`configs/litellm.yaml`](./configs/litellm.yaml) · [LiteLLM 网关指南（归档）](./docs/archive/LITELLM_GUIDE.md) |
 
 *(注：若需将上述旧 `.10x/` 进阶套件注入外部项目，可使用 `./install.sh /path/to/project [--mode=full]`；运行本仓库自动化测试：`python3 tests/test_bootstrap_starter.py` 与 `python3 tests/test_ai_native_suite.py`。)*
 

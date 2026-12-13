@@ -44,7 +44,7 @@ graph TD
 my-project/
 ├── configs/
 │   ├── mcp.json                  # MCP 客户端标准配置文件 (Claude Code / Cursor 直连)
-│   └── solo/                     # 个人版配套配置 (LiteLLM 路由与 Aider 规则)
+│   └── solo/                     # 个人版配套配置 (LiteLLM 路由规则)
 ├── mcp_servers/                  # 安全 MCP 服务矩阵
 │   ├── biz_inspector.py          # 业务数据只读巡检服务 (防 SQL 注入/分号拦截/强制 LIMIT)
 │   ├── infra_devops.py           # 基础设施与发布控制服务 (容器日志审计/发布令牌门禁)

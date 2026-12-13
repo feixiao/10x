@@ -1,6 +1,6 @@
 # LiteLLM 统一模型网关实战指南 (LiteLLM Guide)
 
-> **定位**：LiteLLM 是 10x 体系中的**统一模型调度与安全控制枢纽**。它将异构模型（云端商业 API、企业内网 vLLM 集群、本地 LMStudio/Ollama、Magpie 本地代理）统一封装为标准协议（兼容 OpenAI `/v1/chat/completions` 与 Anthropic `/v1/messages`），向上为 Aider、OpenHands、Claude Code、OpenCode、omp、Cursor 及自动化脚本提供一致接口，向下实现**混合算力路由、容灾降级、虚拟 Key 预算熔断、Skill 上下文治理与全链路审计**。
+> **定位**：LiteLLM 是 10x 体系中的**统一模型调度与安全控制枢纽**。它将异构模型（云端商业 API、企业内网 vLLM 集群、本地 LMStudio/Ollama、Magpie 本地代理）统一封装为标准协议（兼容 OpenAI `/v1/chat/completions` 与 Anthropic `/v1/messages`），向上为 OpenHands、Claude Code、OpenCode、omp、Cursor 及自动化脚本提供一致接口，向下实现**混合算力路由、容灾降级、虚拟 Key 预算熔断、Skill 上下文治理与全链路审计**。
 
 ---
 
@@ -10,7 +10,7 @@
 
 | 痛点场景 | 裸直连 API 的问题 | LiteLLM 统一网关解决方案 |
 | :--- | :--- | :--- |
-| **客户端协议分裂** | Claude Code 要求 Anthropic Messages API，Aider/OpenCode 要求 OpenAI 协议，字段不兼容。 | **双向协议归一化**：同时支持 OpenAI 与 Anthropic 端点，`drop_params: true` 自动清洗不兼容参数。 |
+| **客户端协议分裂** | Claude Code 要求 Anthropic Messages API，OpenCode 要求 OpenAI 协议，字段不兼容。 | **双向协议归一化**：同时支持 OpenAI 与 Anthropic 端点，`drop_params: true` 自动清洗不兼容参数。 |
 | **多 Agent 算力成本失控** | 样板代码、单测生成、循环重试全跑昂贵云端旗舰，产生巨额 API 账单。 | **8:2 混合路由**：高难推理走云端（约 20%），代码重构与跑测自愈走本地 0 边际成本算力（约 80%）。 |
 | **单点中断与限频** | 遇到厂商 429 (Rate Limit) 或网络 5xx 故障时，正在运行的长会话 Agent 直接崩溃。 | **自动健康检查与故障转移 (Fallbacks)**：毫秒级故障感知并切换至备用模型池。 |
 | **企业安全与泄密** | 开发者本地或容器内分散配置裸 API Key，极易误提交或被 Agent 窃取。 | **多租户虚拟 Key (Virtual Keys)**：真实 Key 不出机房，支持团队/任务级额度熔断与秒级撤销。 |
@@ -23,7 +23,6 @@
 ```mermaid
 graph TD
     subgraph ClientsMatrix ["客户端与 Agent 矩阵 (Clients & Agents)"]
-        Aider["Aider CLI / --architect"]
         ClaudeCode["Claude Code CLI / claude"]
         OpenCode["OpenCode CLI / TUI"]
         OmpAgent["omp 编码助手"]
@@ -32,7 +31,7 @@ graph TD
         Supervisor["主控状态机 scripts/supervisor.py"]
     end
 
-    Aider & OpenCode & OmpAgent & OpenHands & Cursor & Supervisor -->|"OpenAI 协议 :4000/v1"| LiteLLMProxy["LiteLLM Proxy 网关服务"]
+    OpenCode & OmpAgent & OpenHands & Cursor & Supervisor -->|"OpenAI 协议 :4000/v1"| LiteLLMProxy["LiteLLM Proxy 网关服务"]
     ClaudeCode -->|"Anthropic 协议 :4000/v1/messages"| LiteLLMProxy
 
     subgraph Pipeline ["LiteLLM 核心处理管道 (Gateway Pipeline)"]
@@ -62,7 +61,7 @@ graph TD
 
 ### 1. 协议归一化与双向自适应 (`drop_params: true`)
 不同的客户端与底层模型对于 API 规范的定义差异巨大：
-- **OpenAI 兼容客户端**（如 Aider、Cursor、OpenCode、omp）使用 `/v1/chat/completions`。
+- **OpenAI 兼容客户端**（如 Cursor、OpenCode、omp）使用 `/v1/chat/completions`。
 - **Anthropic 专用客户端**（如 Claude Code CLI）默认调用 `/v1/messages` 接口。
 - **参数冲突问题**：若向 Anthropic 模型传入 OpenAI 的 `frequency_penalty`，或向推理模型（DeepSeek-R1 / o1）传入自定义 `temperature`，上游提供商会直接抛出 `400 Bad Request`。
 
@@ -76,7 +75,7 @@ graph TD
    ```
 
 ### 2. 逻辑模型命名与解耦 (Model Aliasing)
-在应用层（如 Aider、Supervisor 或 OpenCode）中，硬编码具体的厂商模型名称（如 `anthropic/claude-3-7-sonnet-20250219`）会造成强耦合。通过 LiteLLM 建立**逻辑角色别名**：
+在应用层（如 Supervisor 或 OpenCode）中，硬编码具体的厂商模型名称（如 `anthropic/claude-3-7-sonnet-20250219`）会造成强耦合。通过 LiteLLM 建立**逻辑角色别名**：
 ```yaml
 model_list:
   - model_name: architect-model       # 逻辑模型名（客户端调用该名称）
@@ -277,36 +276,14 @@ litellm_settings:
 核心准则：**Agent 客户端严禁直接持有云端服务商裸 Key 或零散端点，必须统一指向 LiteLLM 网关暴露的 `:4000` 端口，并使用逻辑别名（`architect-model` / `coder-model`）实现解耦。**
 
 > 📌 **选型边界说明**：
-> - **10x 官方核心主线**：**个人版 (Solo) 仅需使用 Aider**（无需额外部署 OpenCode 等工具），**企业版 (Enterprise) 使用 OpenHands**，**终态状态机使用 Supervisor**。
+> - **10x 官方核心主线**：**个人版 (Solo) 仅需使用 OMP**（无需额外部署 OpenCode 等工具），**企业版 (Enterprise) 使用 OpenHands**，**终态状态机使用 Supervisor**。
 > - **第三方兼容参考**：若团队成员已有既定习惯使用 Claude Code、OpenCode、omp 或 Cursor，LiteLLM 同样提供标准协议兼容（见 5.2 节，按需选配即可）。
 
 ---
 
 ### 5.1 10x 官方核心引擎接入（必配主线）
 
-#### 1. Aider 接入 (Solo 个人版唯一官方驱动：双模型架构师 + TDD 自愈)
-在项目根目录创建或直接使用已预置的 [`configs/.aider.conf.yml`](../../configs/.aider.conf.yml)：
-```yaml
-openai-api-base: http://localhost:4000/v1
-openai-api-key: sk-1d307c0eb1dc6106851fe89bd3aff3534757d4aa0d9fcc954b89461fe8e507a5   # 填入网关 Master Key 或分发的虚拟 Key
-```
-
-# 8:2 架构师分流模式
-model: openai/coder-model               # 默认代码实现走本地模型
-architect-model: openai/architect-model # 顶层架构思考走云端重推理
-editor-model: openai/coder-model        # 编辑器操作走本地模型
-architect: true
-```
-
-或者通过环境变量与命令行快捷拉起：
-```bash
-export OPENAI_API_BASE="http://localhost:4000/v1"
-export OPENAI_API_KEY="sk-enterprise-virtual-key"
-
-aider --model openai/coder-model --architect --editor-model openai/coder-model
-```
-
-#### 2. OpenHands 容器沙盒 Agent 接入 (Enterprise 企业版主力驱动)
+#### 1. OpenHands 容器沙盒 Agent 接入 (Enterprise 企业版主力驱动)
 在企业或自动化评测场景中，OpenHands 在 Docker 沙盒容器中执行自主编码任务。
 使用本仓库提供的 [`deploy_openhands.sh`](../../deploy_openhands.sh) 部署时，脚本已内置 `--add-host host.docker.internal:host-gateway`：
 
@@ -334,7 +311,7 @@ export LLM_MODEL="openai/architect-model"
 
 ### 5.2 第三方生态兼容参考（按需选配，Solo 标准工作流无需配置）
 
-> 以下配置仅供团队内习惯使用其他终端/IDE 工具的开发者对接统一网关参考，**标准 Solo 工作流使用 Aider 即可覆盖全部需求**。
+> 以下配置仅供团队内习惯使用其他终端/IDE 工具的开发者对接统一网关参考，**标准 Solo 工作流使用 OMP 即可覆盖全部需求**。
 
 #### 4. Claude Code 接入 (`claude` CLI)
 Claude Code 原生使用 Anthropic Messages API (`/v1/messages`)。由于 LiteLLM Proxy 原生实现了 Anthropic 协议层，可直接重定向：
@@ -493,10 +470,9 @@ OpenHands 的 Agent Server 在接收到人类任务后，会自动扫描 `/home/
 
 ---
 
-### 3. 本地与 CLI Agent 的 Skill 机制 (Aider / Claude Code / OpenCode / omp)
+### 3. 本地与 CLI Agent 的 Skill 机制 (Claude Code / OpenCode / omp)
 
 在无容器沙盒的日常开发环境中，Skill 表现为确定性的规则卡与约束文件：
-- **Aider**：将架构规范放入 `.aider.conf.yml`，并将 `tasks/<task-id>/spec.md` 作为契约卡直接加载（`aider --read tasks/101-auth/spec.md`），使 Aider 具备严格的领域边界感知。
 - **Claude Code**：在项目根目录使用 `.claude/` 扩展或通过注入提示词载入领域规范。
 - **omp**：通过内建的 Skill 指令集与角色模板，将工程知识模块化调用。
 

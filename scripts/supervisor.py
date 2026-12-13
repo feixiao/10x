@@ -332,8 +332,8 @@ class Supervisor:
             print("    - [Simulated] 模拟 Coder 编写实现逻辑...")
             time.sleep(0.5)
         else:
-            # 真实调度逻辑：调用 Aider 或自定义 Prompt
-            print(f"    - 提示: 可在 {workdir} 中执行 Aider 或 OpenCode 完成任务编码。")
+            # 真实调度逻辑：调用自定义 Prompt
+            print(f"    - 提示: 可在 {workdir} 中执行 OpenCode 完成任务编码。")
 
         self._transition(ctx, State.TESTING, "代码编写完成，交由 QA Agent 运行质量门禁与单测验证")
         return ctx

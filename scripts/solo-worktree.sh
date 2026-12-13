@@ -2,7 +2,7 @@
 # ==============================================================================
 # solo-worktree.sh: 个人超级个体多 Agent 并行物理隔离车间调度脚本 (加固增强版)
 # 用法:
-#   ./scripts/solo-worktree.sh start <task-id> [test-command]   # 创建并在独立目录拉起 Aider
+#   ./scripts/solo-worktree.sh start <task-id> [test-command]   # 创建独立工作车间
 #   ./scripts/solo-worktree.sh status                          # 查看当前所有活跃车间与状态
 #   ./scripts/solo-worktree.sh audit <task-id>                 # 执行双阶段反作弊差异隔离检查
 #   ./scripts/solo-worktree.sh close <task-id>                 # 任务完成合入后安全清理 Worktree
@@ -62,7 +62,7 @@ usage() {
 使用命令:
   $0 quick <task-id> "<一句话需求>" [test-cmd]   一键极速构建规范契约并拉起工作车间 (推荐)
   $0 new                                     进入命令行 3 步交互向导生成任务
-  $0 start <task-id> [test-command] [desc]   拉起工作车间并启动 Aider (自动补齐契约卡)
+  $0 start <task-id> [test-command] [desc]   拉起独立工作车间 (自动补齐契约卡)
   $0 status                                  查看当前所有并发车间、分支与修改状态
   $0 audit <task-id>                         对指定任务车间执行双阶段防作弊审查
   $0 close <task-id>                         安全清理已完成的任务车间 (含未合入防御)
@@ -84,10 +84,6 @@ cmd_start() {
     local target_dir="${WORKTREES_BASE}/${task_id}"
     local branch_name="feat/${task_id}"
 
-    # 0. 检查本机全局 LiteLLM 模型网关探活 (:4000)
-    if ! curl -s -m 1 "http://127.0.0.1:4000/health" >/dev/null 2>&1; then
-        log_warn "未检测到本机运行的 LiteLLM 网关 (:4000)，请确保宿主机已开启模型服务 (http://127.0.0.1:4000)。"
-    fi
     if [ -d "${target_dir}" ]; then
         log_warn "工作目录已存在: ${target_dir}，直接切换进入..."
         cd "${target_dir}"
@@ -130,55 +126,16 @@ cmd_start() {
         log_success "独立工作车间创建成功！物理隔离路径: ${target_dir}"
     fi
 
-    cd "${target_dir}"
-
-    # 3. 组装 Aider 命令
-    if command -v aider >/dev/null 2>&1; then
-        local aider_args=()
-        
-        # 强制锁定本地 LiteLLM 网关 (:4000)，严禁回退弹窗至 OpenRouter
-        export OPENAI_API_BASE="${OPENAI_API_BASE:-http://localhost:4000/v1}"
-        export OPENAI_API_KEY="${OPENAI_API_KEY:-sk-1d307c0eb1dc6106851fe89bd3aff3534757d4aa0d9fcc954b89461fe8e507a5}"
-
-        # 优先读取集中化目录配置 .10x/configs/.aider.conf.yml
-        if [ -f "${CONFIGS_DIR}/.aider.conf.yml" ]; then
-            aider_args+=("--config" "${CONFIGS_DIR}/.aider.conf.yml")
-        elif [ -f "${REPO_ROOT}/configs/.aider.conf.yml" ]; then
-            aider_args+=("--config" "${REPO_ROOT}/configs/.aider.conf.yml")
-        elif [ -f "${REPO_ROOT}/.aider.conf.yml" ]; then
-            aider_args+=("--config" "${REPO_ROOT}/.aider.conf.yml")
-        else
-            aider_args+=("--openai-api-base" "${OPENAI_API_BASE}" "--model" "openai/coder-model")
-        fi
-
-        # 挂载自动单测门禁
-        if [ -n "${test_cmd}" ]; then
-            log_info "已激活 TDD 自动自愈门禁: [${test_cmd}]"
-            aider_args+=("--test-cmd" "${test_cmd}" "--auto-test")
-        fi
-
-        # 自动载入任务契约卡作为只读上下文并抑制交互干扰
-        if [ -f "${target_dir}/tasks/${task_id}.md" ]; then
-            aider_args+=("--read" "tasks/${task_id}.md")
-        fi
-        aider_args+=("--no-gitignore")
-
-        echo "================================================================================"
-        echo -e "${GREEN}💡 车间已就绪！你在下面的提示符后直接说人话即可：${NC}"
-        echo "   👉 输入需求示例: 请根据 tasks/${task_id}.md 编写实现与单测"
-        echo "   👉 添加现有文件给AI看: /add <文件路径>"
-        echo "   👉 退出当前车间: 输入 /exit 或按 Ctrl+D"
-        echo "   👉 (不想用命令行？随时另开终端用 GUI 开发: cursor ${target_dir})"
-        echo "================================================================================"
-        aider "${aider_args[@]}"
-    else
-        log_warn "未检测到已安装的 aider。已为你切入 Worktree 终端环境："
-        echo "路径: ${target_dir}"
-        echo "分支: ${branch_name}"
-        if [ -t 0 ]; then
-            ${SHELL:-bash}
-        fi
+    echo "================================================================================"
+    echo -e "${GREEN}💡 工作车间已就绪：${NC}"
+    echo "   路径: ${target_dir}"
+    echo "   分支: ${branch_name}"
+    echo "   任务卡: tasks/${task_id}.md"
+    if [ -n "${test_cmd}" ]; then
+        echo "   验收命令: ${test_cmd}"
     fi
+    echo "================================================================================"
+    cd "${target_dir}"
 }
 
 cmd_status() {

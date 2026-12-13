@@ -114,11 +114,9 @@ cp "${SOURCE_ROOT}/docs/AI_CODING_WORKFLOW_AND_QA.md" "${TENX_TARGET}/docs/"
 
 # 4. 根据模式分流安装
 if [ "${MODE}" = "full" ] || [ "${MODE}" = "solo" ]; then
-    log_info "--> 部署 Solo 版 Git Worktree 调度器与客户端配置..."
+    log_info "--> 部署 Solo 版 Git Worktree 调度器..."
     cp "${SOURCE_ROOT}/scripts/solo-worktree.sh" "${TENX_TARGET}/bin/"
     chmod +x "${TENX_TARGET}/bin/solo-worktree.sh"
-    
-    cp "${SOURCE_ROOT}/configs/.aider.conf.yml" "${TENX_TARGET}/configs/"
 fi
 
 if [ "${MODE}" = "full" ]; then

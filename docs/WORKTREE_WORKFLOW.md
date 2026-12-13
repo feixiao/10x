@@ -17,7 +17,7 @@ flowchart LR
 ```
 
 - **物理隔离**：每个任务独占独立分支（`feat/<task-id>`）与目录（`../worktrees/<task-id>`），多任务并发互不干扰。
-- **工具无关**：创建目录后，直接用你顺手的工具（OMP / Claude Code / Codex / Cursor / VS Code / Aider）在隔离目录内工作即可。
+- **工具无关**：创建目录后，直接用你顺手的工具（OMP / Claude Code / Codex / Cursor / VS Code）在隔离目录内工作即可。
 - **防测试作弊**：合入前物理切分纯业务代码改动（`code.diff`）与测试文件改动（`tests.diff`），一眼识破删断言、跳用例等假绿行为。
 
 ---
@@ -63,7 +63,7 @@ cursor .   # 或 code .
 # 或直接启动常用 CLI Agent（按任务卡约束实现并跑通验收命令）
 ```
 
-> 如需使用 Aider 双模型分流与本地 LiteLLM 网关，可参阅归档文档 [docs/archive/LITELLM_GUIDE.md](./archive/LITELLM_GUIDE.md)。
+> 如需使用本地 LiteLLM 网关，可参阅归档文档 [docs/archive/LITELLM_GUIDE.md](./archive/LITELLM_GUIDE.md)。
 
 ### 3. 查看并发车间状态与反作弊审查
 
