@@ -20,7 +20,7 @@ ALL_LANGS="go,cpp,rust,python,frontend,android"
 usage() {
   cat <<'EOF'
 Usage: bootstrap-starter.sh [OPTIONS]
-  (default)          Install solo-starter rules, 3 lightweight skills, and local gates into current repo.
+  (default)          Install solo-starter rules, 5 lightweight skills, and local gates into current repo.
                      Auto-detects repo languages and trims AGENTS.md, scripts, and skills accordingly.
   --lang <list>      Explicitly select languages (comma-separated or repeated):
                      go, cpp, rust, python, frontend, android, all

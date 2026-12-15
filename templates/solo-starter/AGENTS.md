@@ -60,5 +60,6 @@ Single source of truth for all coding agents (OMP, Claude Code, Codex, Cursor, O
 ## On-Demand Workflows (`.agents/skills/`)
 - Unfamiliar module or call path: follow `.agents/skills/trace/SKILL.md` (`/trace`).
 - Multi-file / stateful / protocol change: follow `.agents/skills/spec-change/SKILL.md` (`/spec-change`) before editing.
+- Large change split into atomic slices for cheap-model execution: follow `.agents/skills/slice-exec/SKILL.md` (`/slice-exec`).
 - Pre-commit diff, gate-tampering & fake-green audit: follow `.agents/skills/verify-diff/SKILL.md` (`/verify-diff`).
 - Post-rework / weekly lesson harvest (`LESSONS.md`), 3-strike promotion & rule GC: follow `.agents/skills/retro/SKILL.md` (`/retro`).
