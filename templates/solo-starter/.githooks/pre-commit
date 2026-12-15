@@ -7,7 +7,7 @@ cd "$ROOT"
 
 is_protected_gate_file() {
   case "$1" in
-    .githooks/*|.claude/settings.json|AGENTS.md|CLAUDE.md|.cursor/rules/*|\
+    .githooks/*|.claude/settings.json|.claude/agents/*|AGENTS.md|CLAUDE.md|REVIEW.md|.cursor/rules/*|\
     scripts/verify-changed.sh|scripts/post-edit-check.sh|scripts/arch-guards.sh|scripts/arch-guards.d/*|\
     .golangci.yml|.golangci.yaml|ruff.toml|.ruff.toml|pyrightconfig.json|mypy.ini|.mypy.ini|\
     tsconfig.json|*/tsconfig.json|biome.json|biome.jsonc|eslint.config.*|.eslintrc*|detekt.yml)

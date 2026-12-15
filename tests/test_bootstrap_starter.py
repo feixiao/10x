@@ -763,6 +763,39 @@ esac
                 text = read_text(skills_root / name / "SKILL.md")
                 self.assertIn("disable-model-invocation: true", text, f"{name} should be on-demand")
 
+    def test_sandbox_verifier_and_review_policy_installed_and_protected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            (repo / "go.mod").write_text("module example.com/demo\n\ngo 1.22\n", encoding="utf-8")
+
+            res = run_bootstrap(repo, "--lang=go")
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            settings = json.loads(read_text(repo / ".claude" / "settings.json"))
+            sandbox = settings.get("sandbox", {})
+            self.assertTrue(sandbox.get("enabled"))
+            self.assertIs(sandbox.get("allowUnsandboxedCommands"), False)
+            cred_files = {item["path"]: item["mode"] for item in sandbox["credentials"]["files"]}
+            self.assertEqual(cred_files.get("~/.ssh"), "deny")
+            self.assertEqual(cred_files.get("~/.aws/credentials"), "deny")
+            cred_envs = {item["name"]: item["mode"] for item in sandbox["credentials"]["envVars"]}
+            self.assertEqual(cred_envs.get("GITHUB_TOKEN"), "deny")
+            self.assertEqual(cred_envs.get("AWS_SECRET_ACCESS_KEY"), "deny")
+
+            verifier = read_text(repo / ".claude" / "agents" / "verifier.md")
+            self.assertIn("name: verifier", verifier)
+            self.assertIn("tools: Bash, Read, Grep, Glob", verifier)
+            self.assertIn("Do NOT edit files", verifier)
+
+            review = read_text(repo / "REVIEW.md")
+            self.assertIn("5 nits", review)
+            self.assertIn("./scripts/verify-changed.sh", review)
+
+            pre_commit = read_text(repo / ".githooks" / "pre-commit")
+            self.assertIn(".claude/agents/*", pre_commit)
+            self.assertIn("REVIEW.md", pre_commit)
+
 
 if __name__ == "__main__":
     unittest.main()

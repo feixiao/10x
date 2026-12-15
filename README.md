@@ -42,9 +42,9 @@ curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-
   - 前端开发可追加 `--lang=frontend`（或 `--with-frontend`）一并安装 `/ui-ux-pro-max`；离线/仅装底座加 `--no-community`。
 
 注入后目标项目获得（仅包含当前项目语言规则与门禁，零无关语言噪音）：
-- **唯一规则源**：`AGENTS.md`（附带 `CLAUDE.md`、`.cursor/rules/00-agents.mdc` 薄适配层）
-- **四个按需 Skills**：`.agents/skills/`（`trace` / `spec-change` / `verify-diff` / `retro`，按语言裁剪，并软链到 `.claude/skills`）
-- **两层本地门禁 + 架构守卫插槽**：`scripts/post-edit-check.sh`、`scripts/verify-changed.sh`（按语言裁剪，自动执行可选的 `scripts/arch-guards.sh` / `scripts/arch-guards.d/*.sh`）与 `.githooks/pre-commit`（内置防门禁篡改保护，通过 `git config core.hooksPath .githooks` 自动生效）
+- **唯一规则源 + 审查策略**：`AGENTS.md`（附带 `CLAUDE.md`、`.cursor/rules/00-agents.mdc` 薄适配层）与 `REVIEW.md`（限 nit 数量、排除 CI 已覆盖项）
+- **四个按需 Skills + 独立验收子代理**：`.agents/skills/`（`trace` / `spec-change` / `verify-diff` / `retro`，按语言裁剪，并软链到 `.claude/skills`）与只读独立上下文子代理 `.claude/agents/verifier.md`
+- **两层本地门禁 + OS 级沙箱凭据隔离**：`scripts/post-edit-check.sh`、`scripts/verify-changed.sh`（按语言裁剪，自动执行可选的 `scripts/arch-guards.sh` / `scripts/arch-guards.d/*.sh`）、`.claude/settings.json`（OS 沙箱屏蔽 `~/.ssh`/`~/.aws` 及敏感 Token 环境变量）与 `.githooks/pre-commit`（内置防门禁篡改保护，通过 `git config core.hooksPath .githooks` 自动生效）
 
 ---
 
