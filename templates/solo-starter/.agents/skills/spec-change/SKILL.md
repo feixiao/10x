@@ -28,7 +28,8 @@ Produce a concise change contract before modifying any file. Stop and wait for c
 <!-- @lang:android -->
    - Android: main-thread safety, lifecycle-bound coroutines/observers (no `GlobalScope` or leaked `Context`), Compose state hoisting/immutability, `SavedStateHandle`/process-death state, R8/ProGuard keep rules for serialized models, and JNI/NDK ref lifecycle.
 <!-- @endlang -->
-3. Define the exact red-to-green verification commands (narrowest test/lint/typecheck covering the change + edge cases).
+3. Define **2-3 explicit negative cases** (inputs, states, or failure paths that must reject, stay idempotent, or trigger no side effects). When introducing or modifying cross-layer entities or state machines, pin their canonical **domain terms / enum values** across storage, API, and UI so naming does not drift.
+4. Define the exact red-to-green verification commands (narrowest test/lint/typecheck covering the change + edge cases).
 <!-- @lang:go -->
    - Go: `go test -race -count=1 -run <TestRegex> ./<pkg>` and `golangci-lint run ./<pkg>/...`.
 <!-- @endlang -->
@@ -52,5 +53,7 @@ Produce a concise change contract before modifying any file. Stop and wait for c
 - **Goal**: 1 sentence.
 - **Files & changes**: `path` -> concrete symbol/behavior delta.
 - **Non-goals**: what stays untouched.
+- **Negative cases**: 2-3 inputs/states that must fail, reject, stay idempotent, or avoid side effects.
+- **Domain terms / states** *(if applicable)*: canonical names/enums pinned across layers.
 - **Risks & invariants**: concurrency, lifetime, hot-path allocs, failure modes.
 - **Verification**: exact commands to run after the last edit.

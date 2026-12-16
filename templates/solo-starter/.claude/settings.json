@@ -46,11 +46,20 @@
     ],
     "PreToolUse": [
       {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"${ALLOW_GATE_EDIT:-0}\" = \"1\" ] && exit 0; p=\"$(jq -r '.tool_input.file_path // \"\"')\"; [ -n \"$p\" ] || exit 0; root=\"${CLAUDE_PROJECT_DIR:-$PWD}\"; root=\"${root%/}\"; rel=\"${p#\"$root\"/}\"; rel=\"${rel#./}\"; case \"$rel\" in .githooks/*|.claude/settings.json|.claude/agents/*|.claude/skills/*|.agents/skills/*|AGENTS.md|CLAUDE.md|REVIEW.md|.cursor/rules/*|.github/workflows/*|scripts/verify-changed.sh|scripts/post-edit-check.sh|scripts/arch-guards.sh|scripts/arch-guards.d/*|.clang-tidy|.golangci.yml|.golangci.yaml|ruff.toml|.ruff.toml|pyrightconfig.json|mypy.ini|.mypy.ini|tsconfig.json|*/tsconfig.json|biome.json|biome.jsonc|eslint.config.*|.eslintrc*|detekt.yml) echo \"Blocked direct edit to protected gate/rule file: $rel (human-only; set ALLOW_GATE_EDIT=1 if intentional).\" >&2; exit 2 ;; esac; exit 0"
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.command // \"\"' | grep -Eq '(^|[;&|][[:space:]]*)(rm[[:space:]]+-rf[[:space:]]+/|git[[:space:]]+push[[:space:]]+--force|git[[:space:]]+reset[[:space:]]+--hard)|git[[:space:]]+commit([[:space:]]+-[a-zA-Z]*n([[:space:]]|$)|[[:space:]].*--no-verify)|git[[:space:]].*core\\.hooksPath|ALLOW_GATE_EDIT=' && { echo 'Blocked destructive or gate-bypass command; ask user first.' >&2; exit 2; } || exit 0"
+            "command": "jq -r '.tool_input.command // \"\"' | grep -Eq '(^|[;&|][[:space:]]*)(rm[[:space:]]+-rf[[:space:]]+/|git[[:space:]]+push[[:space:]]+([^;&|]*[[:space:]])?(-f|--force)([[:space:]]|$)|git[[:space:]]+reset[[:space:]]+--hard)|git[[:space:]]+commit([[:space:]]+-[a-zA-Z]*n([[:space:]]|$)|[[:space:]].*--no-verify)|git[[:space:]].*core\\.hooksPath|ALLOW_GATE_EDIT=|(^|[;&|[:space:]])HUSKY=0([[:space:]]|$)' && { echo 'Blocked destructive or gate-bypass command; ask user first.' >&2; exit 2; } || exit 0"
           }
         ]
       }

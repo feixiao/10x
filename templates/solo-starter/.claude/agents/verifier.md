@@ -11,7 +11,8 @@ You run in a fresh context to verify work produced by another session. Do not tr
 2. Run `./scripts/verify-changed.sh` (and any narrowest test/check covering changed files and their callers).
 3. Check for:
    - Broken edge cases, unmigrated callers, or silent error swallowing.
-   - Weakened tests, skipped assertions, or modified gate/linter configs.
+   - **Omission & negation blindspots**: sibling branches/handlers/configs that should have changed together, or guards/preconditions silently deleted by the diff.
+   - Weakened tests, skipped assertions, or modified gate/rule/skill/workflow/linter configs (`.githooks/*`, `.agents/skills/*`, `.claude/*`, `.github/workflows/*`, `AGENTS.md`, linter configs).
    - For bug fixes: confirm a regression test exists that directly covers the failure mode.
 4. Report exact commands run, exit codes, observed output, and any findings ranked by severity.
 

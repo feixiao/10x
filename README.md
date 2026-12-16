@@ -17,8 +17,8 @@
 ### 怎么保证质量（不乱改、不糊弄）
 1. **动笔前先对齐**：不熟的模块先 `/trace` 查清调用链；大改动先 `/spec-change` 确认范围和边界，避免写完几百行才发现方向错了。
 2. **机器自动拦错**：改完文件自动跑格式与静态检查；`git commit` 前由 `.githooks/pre-commit` 强跑类型检查、竞态/内存检查和单测，过不了不让提交。
-3. **防门禁篡改与反“假绿”**：`.githooks/pre-commit` 默认阻断未经人工放行（`ALLOW_GATE_EDIT=1`）修改门禁/规则/Linter 配置，`.claude/settings.json` 拦截 `--no-verify` 与凭据读取；`/verify-diff` 核查门禁篡改并要求 Bugfix 回退验红。
-4. **双环进化不膨胀**：返工后或每周手动跑 `/retro`，把真实踩坑连同 Commit/复现锚点记入 `LESSONS.md`，跨 3 天复发再晋升进 `scripts/arch-guards.sh` 或 `AGENTS.md`，同时清理过期规则。
+3. **防门禁篡改与反“假绿”**：`.claude/settings.json` 在 `Edit|Write` 侧即时阻断直改受保护门禁/规则/Skill/Workflow，在 `Bash` 侧拦截 `--no-verify` / `git push -f` / `HUSKY=0` 与凭据读取，`.githooks/pre-commit` 兜底阻断未经人工放行（`ALLOW_GATE_EDIT=1`）的篡改提交；`/verify-diff` 要求高风险改动委托独立 `verifier` 核查门禁篡改、否定盲区与 Bugfix 回退验红。
+4. **双环进化不膨胀**：返工、线上事故或每周手动跑 `/retro`，把真实踩坑或灰度/生产报错先转成最小复现与 Commit/告警锚点记入 `LESSONS.md`，跨 3 天复发（或高危生产逃逸）再经人工审批晋升进 `scripts/arch-guards.sh` 或 `AGENTS.md`，同时清理过期规则。
 
 ---
 
@@ -60,11 +60,11 @@ flowchart LR
 | 阶段 | 触发方式 | 做什么 | 对应资产 |
 | :--- | :--- | :--- | :--- |
 | **1. 摸清调用链** | `/trace` | 只读追踪调用链、锁/并发归属与资源生命周期，不乱猜直接改 | [`trace/SKILL.md`](./templates/solo-starter/.agents/skills/trace/SKILL.md) |
-| **2. 先定契约** | `/spec-change` | 跨文件、状态机或协议改动前，先确认接口契约、不变量与非目标 | [`spec-change/SKILL.md`](./templates/solo-starter/.agents/skills/spec-change/SKILL.md) |
+| **2. 先定契约** | `/spec-change` | 跨文件、状态机或协议改动前，先确认接口契约、不变量、非目标、2–3 条失败反例与跨层核心术语 | [`spec-change/SKILL.md`](./templates/solo-starter/.agents/skills/spec-change/SKILL.md) |
 | **2b. 切片执行** | `/slice-exec` | 大改动拆成互不重叠文件的原子切片，高端模型出契约、低端模型每片空上下文执行并逐片提交 | [`slice-exec/SKILL.md`](./templates/solo-starter/.agents/skills/slice-exec/SKILL.md) |
 | **3. 编码快检** | 编辑后自动触发（Hook / 手动） | 毫秒级单文件格式化与快检（`gofmt`、`clang-format`、`rustfmt`、`ruff`、`biome`/`prettier`/`eslint`、`ktlint`/`ktfmt`/`google-java-format`） | [`post-edit-check.sh`](./templates/solo-starter/scripts/post-edit-check.sh) |
-| **4. 验收提交** | `/verify-diff` + `git commit` | 反门禁篡改与 Bugfix 回退验红 + 增量验证 + 可选 `scripts/arch-guards.sh` 自定义架构守卫（`pre-commit` 默认阻断未经 `ALLOW_GATE_EDIT=1` 的门禁/规则篡改，Android 跳过慢速 `lintDebug`，可设 `VERIFY_ANDROID_LINT=1` 开启） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
-| **5. 慢环复盘（按需）** | `/retro` | 扫描近期返工/逃逸缺陷记入 `LESSONS.md`（绑定 Commit/复现锚点），跨 3 天复发建议晋升至 `arch-guards` / `AGENTS.md`，并定期清理过期规则 | [`retro/SKILL.md`](./templates/solo-starter/.agents/skills/retro/SKILL.md) |
+| **4. 验收提交** | `/verify-diff` + `git commit` | 高风险改动交只读 `verifier` 独立复核（反门禁篡改、否定盲区、Bugfix 回退验红）+ 增量验证 + 可选 `scripts/arch-guards.sh` 架构守卫（`Edit\|Write` 钩子与 `pre-commit` 默认阻断未经 `ALLOW_GATE_EDIT=1` 的门禁/规则/Skill/Workflow 篡改；Android 默认跳过慢速 `lintDebug`，可设 `VERIFY_ANDROID_LINT=1` 开启） | [`verify-diff/SKILL.md`](./templates/solo-starter/.agents/skills/verify-diff/SKILL.md)<br>[`verifier.md`](./templates/solo-starter/.claude/agents/verifier.md)<br>[`verify-changed.sh`](./templates/solo-starter/scripts/verify-changed.sh)<br>[`pre-commit`](./templates/solo-starter/.githooks/pre-commit) |
+| **5. 慢环复盘（按需）** | `/retro` | 扫描近期返工与灰度/生产报错（先转最小复现）记入 `LESSONS.md`，跨 3 天复发或高危生产逃逸建议经人工审批晋升至 `arch-guards` / `AGENTS.md`，并定期清理过期规则 | [`retro/SKILL.md`](./templates/solo-starter/.agents/skills/retro/SKILL.md) |
 
 ---
 
@@ -86,7 +86,7 @@ flowchart LR
 
 ## 📖 方法论与语言专项规范
 
-- **[AI 辅助编码工作流与代码质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md)**：AI 代码典型失效模式、输入硬约束、四层质量漏斗，以及 **Go + Modern C/C++（FFmpeg/WebRTC/GStreamer/NDK）+ CGO/SWIG + Python + 前端（TS/React/Vue）** 专项规则与门禁配置。
+- **[AI 辅助编码工作流与代码质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md)**：AI 代码典型失效模式、输入硬约束、四层质量漏斗、**执行形态成本金字塔与本地/云端模型路由边界**，以及 **Go + Modern C/C++（FFmpeg/WebRTC/GStreamer/NDK）+ CGO/SWIG + Python + 前端（TS/React/Vue）** 专项规则与门禁配置。
 
 ---
 

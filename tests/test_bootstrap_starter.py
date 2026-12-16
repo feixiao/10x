@@ -463,6 +463,9 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
 
             (repo / "README.txt").write_text("hello\n", encoding="utf-8")
             (repo / "ruff.toml").write_text("line-length = 100\n", encoding="utf-8")
+            (repo / ".clang-tidy").write_text("Checks: '-*,bugprone-*'\n", encoding="utf-8")
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            (repo / ".github" / "workflows" / "ci.yml").write_text("name: CI\n", encoding="utf-8")
             subprocess.run(["git", "add", "."], cwd=repo, check=True)
 
             # Initial commit (status A) must succeed without ALLOW_GATE_EDIT
@@ -507,19 +510,25 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
             )
             self.assertEqual(allowed.returncode, 0, allowed.stderr + allowed.stdout)
 
-            # Modifying linter config (ruff.toml) is blocked
-            (repo / "ruff.toml").write_text("line-length = 999\n", encoding="utf-8")
-            subprocess.run(["git", "add", "ruff.toml"], cwd=repo, check=True)
-            blocked_lint = subprocess.run(
-                ["git", "commit", "-m", "chore: weaken ruff"],
-                cwd=repo,
-                text=True,
-                capture_output=True,
-            )
-            self.assertNotEqual(blocked_lint.returncode, 0)
-            self.assertIn("ruff.toml", blocked_lint.stderr)
-            subprocess.run(["git", "checkout", "--", "ruff.toml"], cwd=repo, check=True)
-            subprocess.run(["git", "reset", "-q", "HEAD", "ruff.toml"], cwd=repo, check=True)
+            # Modifying linter/skill/workflow configs is blocked
+            for rel, content in [
+                ("ruff.toml", "line-length = 999\n"),
+                (".clang-tidy", "Checks: '-*'\n"),
+                (".github/workflows/ci.yml", "name: CI disabled\n"),
+                (".agents/skills/verify-diff/SKILL.md", "# weakened\n"),
+            ]:
+                (repo / rel).write_text(content, encoding="utf-8")
+                subprocess.run(["git", "add", rel], cwd=repo, check=True)
+                blocked_cfg = subprocess.run(
+                    ["git", "commit", "-m", f"chore: weaken {rel}"],
+                    cwd=repo,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertNotEqual(blocked_cfg.returncode, 0, f"Expected block for {rel}")
+                self.assertIn(rel, blocked_cfg.stderr)
+                subprocess.run(["git", "checkout", "--", rel], cwd=repo, check=True)
+                subprocess.run(["git", "reset", "-q", "HEAD", rel], cwd=repo, check=True)
 
             # Pure deletion of a gate script (status D only) is also blocked
             subprocess.run(["git", "rm", "-q", "scripts/post-edit-check.sh"], cwd=repo, check=True)
@@ -555,7 +564,10 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
             "git config core.hooksPath /dev/null",
             'git -c core.hooksPath=/tmp commit -m "x"',
             'ALLOW_GATE_EDIT=1 git commit -m "sneak"',
+            'HUSKY=0 git commit -m "skip"',
             "git push --force origin main",
+            "git push -f origin main",
+            "git push origin main -f",
             "git reset --hard HEAD~1",
             "rm -rf /",
         ]
@@ -571,6 +583,8 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
 
         allowed_cmds = [
             'git commit -m "fix: handle -n flag safely"',
+            "git push origin feat-fix",
+            "git push --force-with-lease origin feat",
             "git status",
             "pytest -q tests/",
             "./scripts/verify-changed.sh",
@@ -584,6 +598,55 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
                 capture_output=True,
             )
             self.assertEqual(res.returncode, 0, f"Unexpected block for: {cmd}: {res.stderr}")
+
+        edit_cmd = next(
+            h["hooks"][0]["command"] for h in pre_hooks if h.get("matcher") == "Edit|Write"
+        )
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": "/tmp/fake-repo"}
+        env.pop("ALLOW_GATE_EDIT", None)
+        blocked_paths = [
+            "/tmp/fake-repo/.githooks/pre-commit",
+            "/tmp/fake-repo/.agents/skills/verify-diff/SKILL.md",
+            "/tmp/fake-repo/AGENTS.md",
+            "./AGENTS.md",
+            ".github/workflows/ci.yml",
+            "/tmp/fake-repo/apps/web/tsconfig.json",
+        ]
+        for path in blocked_paths:
+            payload = json.dumps({"tool_input": {"file_path": path}})
+            res = subprocess.run(
+                ["bash", "-c", edit_cmd],
+                input=payload,
+                env=env,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(res.returncode, 2, f"Expected Edit|Write block (exit 2) for: {path}")
+
+        allowed_paths = [
+            "/tmp/fake-repo/src/app.py",
+            "tests/test_app.py",
+            "/tmp/fake-repo/docs/AGENTS.md",
+        ]
+        for path in allowed_paths:
+            payload = json.dumps({"tool_input": {"file_path": path}})
+            res = subprocess.run(
+                ["bash", "-c", edit_cmd],
+                input=payload,
+                env=env,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(res.returncode, 0, f"Unexpected Edit|Write block for: {path}: {res.stderr}")
+
+        allow_override = subprocess.run(
+            ["bash", "-c", edit_cmd],
+            input=json.dumps({"tool_input": {"file_path": "/tmp/fake-repo/AGENTS.md"}}),
+            env={**env, "ALLOW_GATE_EDIT": "1"},
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(allow_override.returncode, 0, allow_override.stderr)
 
     def test_verify_changed_runs_arch_guards_extensions(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -658,6 +721,15 @@ class TestBootstrapStarterPerLanguage(unittest.TestCase):
             vdiff = read_text(repo / ".agents" / "skills" / "verify-diff" / "SKILL.md")
             self.assertIn("Bugfix revert-to-red", vdiff)
             self.assertIn("Gate & threshold tampering", vdiff)
+            self.assertIn("Omission & negation blindspots", vdiff)
+            self.assertIn(".claude/agents/verifier.md", vdiff)
+
+            verifier = read_text(repo / ".claude" / "agents" / "verifier.md")
+            self.assertIn("Omission & negation blindspots", verifier)
+
+            spec = read_text(repo / ".agents" / "skills" / "spec-change" / "SKILL.md")
+            self.assertIn("Negative cases", spec)
+            self.assertIn("Domain terms / states", spec)
 
             cursor_rule = read_text(repo / ".cursor" / "rules" / "00-agents.mdc")
             self.assertIn("retro", cursor_rule)
