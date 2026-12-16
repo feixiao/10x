@@ -63,3 +63,8 @@ Single source of truth for all coding agents (OMP, Claude Code, Codex, Cursor, O
 - Large change split into atomic slices for cheap-model execution: follow `.agents/skills/slice-exec/SKILL.md` (`/slice-exec`).
 - Pre-commit diff, gate-tampering & fake-green audit: follow `.agents/skills/verify-diff/SKILL.md` (`/verify-diff`).
 - Post-rework / weekly lesson harvest (`LESSONS.md`), 3-strike promotion & rule GC: follow `.agents/skills/retro/SKILL.md` (`/retro`).
+
+## Project Specifics (preserved across `--force` / `--upgrade`)
+<!-- @project-custom:start -->
+<!-- Add 1-2 reference files, real runtime smoke/CLI command, and project-specific invariants here. -->
+<!-- @project-custom:end -->

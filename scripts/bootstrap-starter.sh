@@ -11,6 +11,7 @@ set -euo pipefail
 #     curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill [--lang=frontend|--with-frontend] [--no-community] [--force]
 
 FORCE=0
+UPGRADE=0
 INSTALL_SKILL=0
 WITH_FRONTEND=0
 NO_COMMUNITY=0
@@ -25,7 +26,9 @@ Usage: bootstrap-starter.sh [OPTIONS]
   --lang <list>      Explicitly select languages (comma-separated or repeated):
                      go, cpp, rust, python, frontend, android, all
                      Aliases: golang, c/c++/cc/cxx, rs, py, ts/typescript/fe/web/react/vue/js, kotlin/kt
-  --force            Overwrite existing files/skills
+  --upgrade          Upgrade managed gates, scripts, verifier, and skills in-place while keeping
+                     project-owned files (AGENTS.md, CLAUDE.md, REVIEW.md, .cursor/rules/*) untouched
+  --force            Overwrite all starter files/skills (preserves AGENTS.md @project-custom block)
   --install-skill    Install global skills into ~/.agents/skills (alias: --setup-global)
   --with-frontend    With --install-skill: also install ui-ux-pro-max globally
   --no-community     With --install-skill: only install local /init-solo-starter (skip GitHub downloads)
@@ -35,6 +38,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --force) FORCE=1 ;;
+    --upgrade) UPGRADE=1 ;;
     --install-skill|--setup-global) INSTALL_SKILL=1 ;;
     --with-frontend) WITH_FRONTEND=1 ;;
     --no-community) NO_COMMUNITY=1 ;;
@@ -186,7 +190,7 @@ install_github_skills() {
   for spec in "$@"; do
     dst_name="$(printf '%s' "$spec" | cut -d: -f2)"
     dst_dir="$skill_base/$dst_name"
-    if [[ -d "$dst_dir" && "$FORCE" -ne 1 ]]; then
+    if [[ -d "$dst_dir" && "$FORCE" -ne 1 && "$UPGRADE" -ne 1 ]]; then
       echo "[skip] $dst_name (already exists in $skill_base)"
     else
       needed+=("$spec")
@@ -456,6 +460,48 @@ for path in files:
 PY
 }
 
+is_project_owned_file() {
+  case "$1" in
+    AGENTS.md|CLAUDE.md|REVIEW.md|.cursor/rules/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+restore_agents_custom_block() {
+  local prev_file="$1"
+  local cur_file="$2"
+  python3 - "$prev_file" "$cur_file" <<'PY'
+import re, sys
+
+prev_path, cur_path = sys.argv[1], sys.argv[2]
+pattern = re.compile(
+    r"<!--\s*@project-custom:start\s*-->.*?<!--\s*@project-custom:end\s*-->",
+    flags=re.S,
+)
+with open(prev_path, "r", encoding="utf-8") as f:
+    prev = f.read()
+m = pattern.search(prev)
+if not m:
+    sys.exit(0)
+custom_block = m.group(0)
+with open(cur_path, "r", encoding="utf-8") as f:
+    cur = f.read()
+if pattern.search(cur):
+    updated = pattern.sub(lambda _: custom_block, cur, count=1)
+else:
+    updated = (
+        cur.rstrip("\n")
+        + "\n\n## Project Specifics (preserved across `--force` / `--upgrade`)\n"
+        + custom_block
+        + "\n"
+    )
+if updated != cur:
+    with open(cur_path, "w", encoding="utf-8") as f:
+        f.write(updated)
+    print("[keep] AGENTS.md (@project-custom block preserved)")
+PY
+}
+
 TARGET_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 TPL_DIR="$SRC_ROOT/templates/solo-starter"
 
@@ -471,17 +517,38 @@ else
   fi
 fi
 
+PREV_AGENTS_FILE=""
+if [[ "$FORCE" -eq 1 && -f "$TARGET_ROOT/AGENTS.md" ]]; then
+  ensure_tmp
+  PREV_AGENTS_FILE="$TMP_DIR/prev_AGENTS.md"
+  cp "$TARGET_ROOT/AGENTS.md" "$PREV_AGENTS_FILE"
+fi
+
 COPIED_FILES=()
 while IFS= read -r -d '' src_file; do
   rel="${src_file#"$TPL_DIR/"}"
   dst="$TARGET_ROOT/$rel"
   mkdir -p "$(dirname "$dst")"
-  if [[ -e "$dst" || -L "$dst" ]] && [[ "$FORCE" -ne 1 ]]; then
-    echo "[skip] $rel (already exists)"
-    continue
+  if [[ -e "$dst" || -L "$dst" ]]; then
+    if [[ "$FORCE" -eq 1 ]]; then
+      rm -f "$dst"
+      cp -a "$src_file" "$dst"
+      echo "[force] $rel"
+    elif [[ "$UPGRADE" -eq 1 ]] && ! is_project_owned_file "$rel"; then
+      rm -f "$dst"
+      cp -a "$src_file" "$dst"
+      echo "[upgrade] $rel"
+    elif [[ "$UPGRADE" -eq 1 ]]; then
+      echo "[keep] $rel (project-owned)"
+      continue
+    else
+      echo "[skip] $rel (already exists)"
+      continue
+    fi
+  else
+    cp -a "$src_file" "$dst"
+    echo "[add]  $rel"
   fi
-  cp -a "$src_file" "$dst"
-  echo "[add]  $rel"
   if [[ ! -L "$dst" && -f "$dst" ]]; then
     COPIED_FILES+=("$dst")
   fi
@@ -490,6 +557,10 @@ done < <(find "$TPL_DIR" -mindepth 1 \( -type f -o -type l \) -print0)
 if [[ "${#COPIED_FILES[@]}" -gt 0 ]]; then
   render_templates "$TARGET_ROOT" "$SELECTED_LANGS" "${COPIED_FILES[@]}"
   echo "[tailor] Trimmed AGENTS.md, scripts, and skills for: $SELECTED_LANGS"
+fi
+
+if [[ -n "$PREV_AGENTS_FILE" && -f "$PREV_AGENTS_FILE" && -f "$TARGET_ROOT/AGENTS.md" ]]; then
+  restore_agents_custom_block "$PREV_AGENTS_FILE" "$TARGET_ROOT/AGENTS.md"
 fi
 
 chmod +x "$TARGET_ROOT/scripts/init-hooks.sh"

@@ -868,6 +868,68 @@ esac
             self.assertIn(".claude/agents/*", pre_commit)
             self.assertIn("REVIEW.md", pre_commit)
 
+    def test_upgrade_and_agents_custom_block_preservation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            init_git_repo(repo)
+            (repo / "pyproject.toml").write_text('[project]\nname = "demo"\n', encoding="utf-8")
+
+            r1 = run_bootstrap(repo, "--lang=python")
+            self.assertEqual(r1.returncode, 0, r1.stderr)
+
+            # Customize project-owned files and add project-specific guards/lessons
+            custom_snippet = (
+                "<!-- @project-custom:start -->\n"
+                "- Reference file: `src/orders/service.py`\n"
+                "- Smoke CLI: `python3 -m app.cli smoke --regex '\\d+'`\n"
+                "<!-- @project-custom:end -->"
+            )
+            agents_path = repo / "AGENTS.md"
+            orig_agents = read_text(agents_path)
+            self.assertIn("<!-- @project-custom:start -->", orig_agents)
+            updated_agents = orig_agents.replace(
+                "<!-- @project-custom:start -->\n"
+                "<!-- Add 1-2 reference files, real runtime smoke/CLI command, and project-specific invariants here. -->\n"
+                "<!-- @project-custom:end -->",
+                custom_snippet,
+            )
+            agents_path.write_text(updated_agents, encoding="utf-8")
+            (repo / "REVIEW.md").write_text("# Custom Review Policy\n", encoding="utf-8")
+            (repo / "scripts" / "arch-guards.sh").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            (repo / "LESSONS.md").write_text("# Lessons\n", encoding="utf-8")
+
+            # Simulate outdated managed base files
+            (repo / ".githooks" / "pre-commit").write_text("#!/usr/bin/env bash\n# old\n", encoding="utf-8")
+            (repo / ".claude" / "settings.json").write_text("{}\n", encoding="utf-8")
+            (repo / ".agents" / "skills" / "verify-diff" / "SKILL.md").write_text("# old\n", encoding="utf-8")
+
+            # --upgrade refreshes managed gates/skills while preserving project-owned files
+            r2 = run_bootstrap(repo, "--lang=python", "--upgrade")
+            self.assertEqual(r2.returncode, 0, r2.stderr)
+            self.assertIn("[upgrade] .githooks/pre-commit", r2.stdout)
+            self.assertIn("[keep] AGENTS.md", r2.stdout)
+            self.assertIn("[keep] REVIEW.md", r2.stdout)
+
+            self.assertIn("[gate-guard]", read_text(repo / ".githooks" / "pre-commit"))
+            self.assertIn("Edit|Write", read_text(repo / ".claude" / "settings.json"))
+            self.assertIn("Omission & negation blindspots", read_text(repo / ".agents" / "skills" / "verify-diff" / "SKILL.md"))
+            self.assertTrue((repo / ".claude" / "skills").is_symlink())
+            self.assertEqual(read_text(repo / "REVIEW.md"), "# Custom Review Policy\n")
+            self.assertIn("src/orders/service.py", read_text(agents_path))
+            self.assertTrue((repo / "scripts" / "arch-guards.sh").exists())
+            self.assertTrue((repo / "LESSONS.md").exists())
+
+            # --force rebuilds AGENTS.md for new languages while preserving @project-custom block verbatim
+            r3 = run_bootstrap(repo, "--lang=go,python", "--force")
+            self.assertEqual(r3.returncode, 0, r3.stderr)
+            self.assertIn("[keep] AGENTS.md (@project-custom block preserved)", r3.stdout)
+            rebuilt_agents = read_text(agents_path)
+            self.assertIn("go test -race", rebuilt_agents)
+            self.assertIn("pytest -q", rebuilt_agents)
+            self.assertIn(custom_snippet, rebuilt_agents)
+            self.assertTrue((repo / "scripts" / "arch-guards.sh").exists())
+            self.assertTrue((repo / "LESSONS.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

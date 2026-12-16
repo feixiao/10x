@@ -34,7 +34,9 @@ curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go
 curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --lang=go,cpp
 ```
-- **强制覆盖并重新按语言裁剪已有模板文件**：追加 `--force`（例如 `bash -s -- --lang=python --force`）
+- **无损升级已有项目的门禁、脚本与 Skills（不覆写项目自定义的 `AGENTS.md` / `REVIEW.md`）**：追加 `--upgrade`（例如 `bash -s -- --upgrade`）
+- **强制重建全部模板并重新按语言裁剪**：追加 `--force`（例如 `bash -s -- --lang=python --force`，自动保留 `AGENTS.md` 中 `<!-- @project-custom:start -->` 区块内的项目专属内容）
+- **本机多项目高频使用**：可软链 `ln -sf /path/to/10x/scripts/bootstrap-starter.sh ~/.local/bin/10x-init`，在任意仓库直接跑 `10x-init` 或 `10x-init --upgrade`
 - **新机器一键初始化个人全局 Skills**（安装 5 个常驻核心研发 Skill + 按需 `/init-solo-starter`、`/planning-with-files` 到 `~/.agents/skills`，不污染业务项目）：
   ```bash
   curl -fsSL https://raw.githubusercontent.com/feixiao/10x/main/scripts/bootstrap-starter.sh | bash -s -- --install-skill
@@ -86,6 +88,7 @@ flowchart LR
 
 ## 📖 方法论与语言专项规范
 
+- **[独立开发者 AI-Native 14 天落地手册](./docs/SOLO_14_DAY_PLAYBOOK.md)**：跑完 `bootstrap-starter.sh` 后的实战执行路线（Day 0 接入与 3 项项目锚点 → 第 1 周 4 步肌肉记忆与两败即停纪律 → 第 2 周线上报错回灌、周五 `/retro` 与 14 天自查清单）。
 - **[AI 辅助编码工作流与代码质量验收指南](./docs/AI_CODING_WORKFLOW_AND_QA.md)**：AI 代码典型失效模式、输入硬约束、四层质量漏斗、**执行形态成本金字塔与本地/云端模型路由边界**，以及 **Go + Modern C/C++（FFmpeg/WebRTC/GStreamer/NDK）+ CGO/SWIG + Python + 前端（TS/React/Vue）** 专项规则与门禁配置。
 
 ---
@@ -119,6 +122,7 @@ flowchart LR
 │   ├── audit-diffs.sh                  # 进阶：业务/测试双切片防作弊脚本
 │   └── supervisor.py                   # 进阶：多角色状态机调度器 + 熔断保护
 ├── docs/
+│   ├── SOLO_14_DAY_PLAYBOOK.md         # 核心：独立开发者 AI-Native 14 天实战落地手册
 │   ├── AI_CODING_WORKFLOW_AND_QA.md    # 核心：AI 编码工作流与代码质量验收指南 (含 Go/C++/CGO)
 │   ├── WORKTREE_WORKFLOW.md            # 进阶：个人多任务 Worktree 并行与反作弊审查指南
 │   └── archive/                        # 归档：Supervisor 状态机与 LiteLLM 网关指南
