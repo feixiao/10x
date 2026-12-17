@@ -5,6 +5,9 @@ set -euo pipefail
 #   verify-changed.sh           检查工作区所有未提交改动（供任意 Agent/手动调用）
 #   verify-changed.sh --staged  仅检查暂存区改动（供 .githooks/pre-commit 调用）
 
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
 STAGED_MODE=0
 if [[ "${1:-}" == "--staged" ]]; then
   STAGED_MODE=1
@@ -12,7 +15,20 @@ if [[ "${1:-}" == "--staged" ]]; then
 else
   CHANGED="$(git diff --name-only HEAD; git ls-files --others --exclude-standard)"
 fi
-[[ -n "$CHANGED" ]] || { echo "No changed files."; exit 0; }
+
+# 过滤空行、去重、排除构建产物与依赖目录
+FILTERED=()
+while IFS= read -r f; do
+  [[ -n "$f" && -f "$f" ]] || continue
+  case "$f" in
+    out/*|frontend/dist/*|backend/app/dist/*|*/node_modules/*|node_modules/*|.venv/*|venv/*|dist/*|build/*)
+      continue
+      ;;
+  esac
+  FILTERED+=("$f")
+done < <(printf '%s\n' "$CHANGED" | sort -u)
+
+[[ "${#FILTERED[@]}" -gt 0 ]] || { echo "No changed files."; exit 0; }
 
 find_nearest_dir() {
   local file="$1"
@@ -382,24 +398,31 @@ if [[ "${#AND_ARR[@]}" -gt 0 ]]; then
 fi
 # @endlang
 
+FILTERED_LIST="$(printf '%s\n' "${FILTERED[@]}")"
+
 # 项目级自定义架构守卫扩展点（三振晋升出来的确定性硬约束落脚点）
 run_arch_guard() {
   local guard="$1"
   echo "==> $guard"
   if [[ "$STAGED_MODE" -eq 1 ]]; then
     if [[ -x "$guard" ]]; then
-      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$CHANGED" "$guard" --staged
+      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$FILTERED_LIST" "$guard" --staged
     else
-      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$CHANGED" bash "$guard" --staged
+      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$FILTERED_LIST" bash "$guard" --staged
     fi
   else
     if [[ -x "$guard" ]]; then
-      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$CHANGED" "$guard"
+      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$FILTERED_LIST" "$guard"
     else
-      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$CHANGED" bash "$guard"
+      VERIFY_STAGED_MODE="$STAGED_MODE" VERIFY_CHANGED_FILES="$FILTERED_LIST" bash "$guard"
     fi
   fi
 }
+
+# 先执行项目自定义验证脚本（如 verify-changed.local.sh），再执行架构守卫
+if [[ -f "./scripts/verify-changed.local.sh" ]]; then
+  run_arch_guard "./scripts/verify-changed.local.sh"
+fi
 
 if [[ -f "./scripts/arch-guards.sh" ]]; then
   run_arch_guard "./scripts/arch-guards.sh"

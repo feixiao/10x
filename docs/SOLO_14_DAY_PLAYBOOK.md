@@ -21,7 +21,7 @@
    - **标杆文件（1–2 个）**：指明“这个仓库里标准的服务层与测试该长什么样”，胜过写大段抽象风格要求。
    - **真实运行态冒烟入口（1 条命令）**：如本地 CLI、最小集成测试或造数/探活脚本，防止 AI 退化成“全 Mock 自证测试”。
    - **业务死线（3 条以内）**：本项目绝对不能破的不变量（如幂等键、权限边界、资金/句柄生命周期）。
-   - *(后续 `10x` 升级门禁或 Skills 时，在业务仓库执行 `bootstrap-starter.sh --upgrade` 可无损升级底座且不碰 `AGENTS.md`；即使执行 `--force` 重建，`@project-custom` 区块也会原样保留。)*
+   - *(后续 `10x` 升级门禁或 Skills 时，在业务仓库执行 `bootstrap-starter.sh --upgrade` 可无损升级底座且不碰 `AGENTS.md`。项目专属检查请放在 `scripts/verify-changed.local.sh` 或 `scripts/arch-guards.sh`，项目专属 Claude 拦截规则放在 `.claude/settings.local.json`，避免 `--upgrade` 覆盖；即使执行 `--force` 重建，`@project-custom` 区块也会原样保留。)*
 5. **用一次干净提交落盘底座**
    - 首次新增受保护文件（`git status` 为 `A`）会被 `.githooks/pre-commit` 自动放行；提交完成后，后续任意未经 `ALLOW_GATE_EDIT=1` 的门禁/规则/Skill/Workflow 篡改都会在编辑期（`Edit|Write`）和提交期（`pre-commit`）双重阻断。
 
